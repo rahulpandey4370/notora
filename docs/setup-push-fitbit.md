@@ -6,6 +6,7 @@ How it fits together:
 Fitbit band ─► Google Health app on your phone ─► Google's servers
                                                      │ (Google Health API, OAuth)
 Supabase pg_cron 7:30 AM IST ─► POST /api/notify/morning ─► sync Fitbit ─► notora.health_daily ─► push "☀️ 4 tasks today · Slept 7h 12m"
+Supabase pg_cron every 30 min ─► POST /api/notify/tick ─► on the hour, 9 AM to 11 PM IST: sync Fitbit (plus meal reminders)
 Supabase pg_cron 9:00 PM IST ─► POST /api/notify/evening ─► push "🌙 2 tasks still open · journal?"
 Logs page ─► Connect / Sync now ─► health_daily ─► merged into Steps / Sleep / Resting heart rate trackers on load
 ```

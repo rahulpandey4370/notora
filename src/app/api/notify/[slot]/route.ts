@@ -5,7 +5,7 @@ import { pushConfigured, sendPushOnce } from '@/lib/push';
 import { healthConfigured, ReconnectNeeded, recentHealthDays, syncHealth } from '@/lib/health';
 import type { AppData, Task } from '@/lib/types';
 import { mergeHealthIntoTrackers } from '@/lib/health-merge';
-import { dueReminders, isMealReminder, reminderFor, weighedOn } from '@/lib/reminders';
+import { dueReminders, healthSyncDue, isMealReminder, reminderFor, weighedOn } from '@/lib/reminders';
 import { checkinPush, weeklyCheckin } from '@/lib/checkin';
 import type { Food } from '@/lib/food-match';
 
@@ -14,7 +14,8 @@ import type { Food } from '@/lib/food-match';
  *   morning (7:30 AM): sync Fitbit, then "today's plan + last night's sleep"
  *   evening (9 PM):    open tasks + journal nudge
  *   tick (every 30 min, supabase/notora-v5-foods-reminders.sql): meal-time reminders,
- *     close-the-day and the Sunday check-in; the schedule is in src/lib/reminders.ts
+ *     close-the-day and the Sunday check-in; the schedule is in src/lib/reminders.ts.
+ *     Also syncs Fitbit on the hour from 9 AM to 11 PM (healthSyncDue).
  * Authorization: Bearer CRON_SECRET. Times are in APP_TIMEZONE (default Asia/Kolkata).
  */
 export const maxDuration = 60;
@@ -35,6 +36,23 @@ function tasksForToday(tasks: Task[], today: string): Task[] {
 
 const list = (titles: string[]) => titles.slice(0, 3).join(', ') + (titles.length > 3 ? ` +${titles.length - 3} more` : '');
 const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, '0')}m`;
+
+/** One person's scheduled Fitbit sync; says what happened. A dropped connection sends one "Reconnect" push a day. */
+async function syncFitbit(username: string, today: string): Promise<string> {
+  try {
+    const r = await syncHealth(username, 3);
+    return `synced ${r.days}d${r.errors.length ? ` (${r.errors.length} errors)` : ''}`;
+  } catch (e) {
+    if (e instanceof ReconnectNeeded && pushConfigured()) {
+      await sendPushOnce(`fitbit-reconnect:${username}:${today}`, username, {
+        title: '⌚ Reconnect Fitbit',
+        body: 'Google ended the connection, so health data stopped syncing. Tap to reconnect.',
+        url: '/logs', tag: 'fitbit',
+      }).catch(() => {});
+    }
+    return `sync failed: ${(e as Error).message}`;
+  }
+}
 
 export async function POST(req: Request, { params }: { params: Promise<{ slot: string }> }) {
   const secret = process.env.CRON_SECRET;
@@ -62,19 +80,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slot: s
     try {
       const conn = conns?.find(c => c.username === username);
       if (slot === 'morning' && conn?.status === 'connected') {
-        try {
-          const r = await syncHealth(username, 3);
-          out.push(`synced ${r.days}d${r.errors.length ? ` (${r.errors.length} errors)` : ''}`);
-        } catch (e) {
-          if (e instanceof ReconnectNeeded && pushConfigured()) {
-            await sendPushOnce(`fitbit-reconnect:${username}:${today}`, username, {
-              title: '⌚ Reconnect Fitbit',
-              body: 'Google ended the connection, so health data stopped syncing. Tap to reconnect.',
-              url: '/logs', tag: 'fitbit',
-            });
-          }
-          out.push(`sync failed: ${(e as Error).message}`);
-        }
+        out.push(await syncFitbit(username, today));
       }
       if (!pushConfigured() || !subs?.some(s => s.username === username)) { report[username] = out; continue; }
 
@@ -127,10 +133,17 @@ async function tick() {
   const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
   const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(now));
   const due = dueReminders(hhmm, weekday);
-  if (!due.length || !pushConfigured()) return NextResponse.json({ slot: 'tick', at: hhmm, due });
-
   const supabase = getSupabase();
   const today = ymdInTz(now);
+
+  // Hourly Fitbit sync, before the reminders so they read fresh steps and weight. Needs no device subscribed.
+  const synced: Record<string, string> = {};
+  if (healthSyncDue(hhmm) && healthConfigured()) {
+    const { data: conns } = await supabase.from('health_connections').select('username').eq('status', 'connected');
+    await Promise.all((conns ?? []).map(async c => { synced[c.username] = await syncFitbit(c.username, today); }));
+  }
+  if (!due.length || !pushConfigured()) return NextResponse.json({ slot: 'tick', at: hhmm, due, synced });
+
   const { data: subs } = await supabase.from('push_subscriptions').select('username');
   const report: Record<string, string[]> = {};
   for (const username of [...new Set((subs ?? []).map(r => r.username))]) {
@@ -163,7 +176,7 @@ async function tick() {
     }
     report[username] = out;
   }
-  return NextResponse.json({ slot: 'tick', at: hhmm, due, report });
+  return NextResponse.json({ slot: 'tick', at: hhmm, due, synced, report });
 }
 
 /** Lets you trigger it from a browser/curl GET too, with the same secret. */

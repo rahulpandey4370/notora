@@ -27,6 +27,10 @@ const mins = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice
 export const dueReminders = (hhmm: string, weekday: number): ReminderId[] =>
   SCHEDULE.filter(r => (!r.days || r.days.includes(weekday)) && mins(hhmm) - mins(r.at) >= 0 && mins(hhmm) - mins(r.at) < WINDOW_MIN).map(r => r.id);
 
+/** Fitbit (Google Health) auto-sync: on the hour from 9 AM to 11 PM, same late-run window. The 7:30 AM one is the morning slot. */
+export const healthSyncDue = (hhmm: string): boolean =>
+  mins(hhmm) >= 9 * 60 && mins(hhmm) < 23 * 60 + WINDOW_MIN && mins(hhmm) % 60 < WINDOW_MIN;
+
 export type Payload = { title: string; body: string; url: string };
 const k = (n: number) => Math.round(n).toLocaleString('en-IN');
 const LABEL: Record<MealSlot, string> = { breakfast: 'Breakfast', morningSnack: 'Morning snack', lunch: 'Lunch', eveningSnack: 'Evening snack', dinner: 'Dinner' };

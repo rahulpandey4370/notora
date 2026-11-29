@@ -1,7 +1,7 @@
 // Run: npx tsx src/lib/reminders.check.ts
 import assert from 'node:assert/strict';
 import type { AppData } from './types';
-import { dueReminders, fitsLeft, reminderFor } from './reminders';
+import { dueReminders, fitsLeft, healthSyncDue, reminderFor } from './reminders';
 import type { Food } from './food-match';
 
 // Schedule (Asia/Kolkata local times). Cron runs at :00 and :30.
@@ -18,6 +18,10 @@ assert.deepEqual(dueReminders('23:00', 3), ['wrapup']);
 assert.deepEqual(dueReminders('11:00', 0), ['checkin'], 'Sunday only');
 assert.deepEqual(dueReminders('11:00', 1), []);
 assert.deepEqual(dueReminders('03:00', 3), []);
+
+// Fitbit auto-sync: hourly 9 AM to 11 PM, on the :00 run only (7:30 AM is the morning slot).
+for (const t of ['09:00', '09:20', '15:00', '23:00', '23:10']) assert.equal(healthSyncDue(t), true, t);
+for (const t of ['08:30', '09:30', '15:30', '23:30', '00:00', '03:00']) assert.equal(healthSyncDue(t), false, t);
 
 const TODAY = '2026-11-26';
 const data = (meals: AppData['fitnessDays'], goals = true): AppData => ({

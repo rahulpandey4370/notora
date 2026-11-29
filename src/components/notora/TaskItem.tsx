@@ -120,27 +120,28 @@ export default function TaskItem({ task, onToggle, onDelete, isCompleted, onCarr
       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
       data-status={status}
       className={cn(
-        // Wraps on a narrow screen: the action buttons drop to a second line instead of squeezing the title away.
-        "flex flex-wrap items-center gap-x-4 gap-y-1 p-3 nb-border rounded-lg bg-card hover:nb-shadow transition-shadow duration-200",
+        // One line per task on a phone (430px) even with all four buttons. Only when the title would get
+        // under 7rem (four buttons on a 375px screen) do the buttons drop to a second line.
+        "flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-4 p-3 nb-border rounded-lg bg-card hover:nb-shadow transition-shadow duration-200",
         isOverdue && "bg-muted/50 opacity-70",
         wontDo && "bg-muted/40",
         className
       )}
     >
       <div
-        className="flex min-w-[9rem] items-center gap-4 flex-1 rounded-md"
+        className="flex min-w-[7rem] items-center gap-2 sm:gap-4 flex-1 rounded-md"
       >
         <Checkbox
           id={uniqueId}
           checked={isCompleted}
           onCheckedChange={onToggle}
           aria-labelledby={`${uniqueId}-label`}
-          className="w-5 h-5 nb-border rounded-sm data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:border-slate-700"
+          className="w-5 h-5 shrink-0 nb-border rounded-sm data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:border-slate-700"
         />
         <label
           id={`${uniqueId}-label`}
           htmlFor={uniqueId}
-          className="flex-1 text-sm font-medium cursor-pointer transition-all"
+          className="min-w-0 flex-1 break-words text-sm font-medium cursor-pointer transition-all"
         >
           <span className={cn(
             isCompleted && 'line-through bg-primary/70 text-muted-foreground px-2 rounded-sm',
@@ -153,11 +154,11 @@ export default function TaskItem({ task, onToggle, onDelete, isCompleted, onCarr
         </label>
       </div>
       
-      <Badge variant="outline" className={`font-mono text-xs ${priorityStyles[task.priority]}`}>{taskXp} XP</Badge>
+      <Badge variant="outline" className={`shrink-0 font-mono text-xs ${priorityStyles[task.priority]}`}>{taskXp} XP</Badge>
 
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center sm:gap-2">
       {canCarryForward && (
-        <Button variant="ghost" size="icon" onClick={onCarryForward} className="h-11 w-11 md:h-8 md:w-8 text-blue-500 hover:text-blue-500 rounded-full" title="Carry forward to next day" aria-label={`Carry ${task.title} forward to next day`}>
+        <Button variant="ghost" size="icon" onClick={onCarryForward} className="h-8 w-7 sm:w-8 text-blue-500 hover:text-blue-500 rounded-full" title="Carry forward to next day" aria-label={`Carry ${task.title} forward to next day`}>
             <ChevronsRight className="h-4 w-4" />
         </Button>
       )}
@@ -165,7 +166,7 @@ export default function TaskItem({ task, onToggle, onDelete, isCompleted, onCarr
       {onWontDo && (
         <Button variant="ghost" size="icon" onClick={onWontDo} aria-pressed={wontDo} title={wontDo ? "Undo won't do" : "Won't do: keep it on its day, stop showing it as overdue"}
           aria-label={wontDo ? `Undo won't do for ${task.title}` : `Won't do ${task.title}`}
-          className={cn("h-11 w-11 md:h-8 md:w-8 rounded-full text-black/60 hover:bg-primary/10 dark:text-slate-400", wontDo && "bg-primary/15 text-foreground")}>
+          className={cn("h-8 w-7 sm:w-8 rounded-full text-black/60 hover:bg-primary/10 dark:text-slate-400", wontDo && "bg-primary/15 text-foreground")}>
           <Ban className="h-4 w-4" />
         </Button>
       )}
@@ -174,7 +175,7 @@ export default function TaskItem({ task, onToggle, onDelete, isCompleted, onCarr
         <>
           <Button variant="ghost" size="icon" aria-label={`Edit ${task.title}`} title={onEditFromToday ? 'Edit from today on' : 'Edit task'}
             onClick={() => { setDraft({ title: task.title, priority: task.priority, date: task.date }); setEditing(true); }}
-            className="h-11 w-11 md:h-8 md:w-8 text-black/60 hover:bg-primary/10 rounded-full dark:text-slate-400">
+            className="h-8 w-7 sm:w-8 text-black/60 hover:bg-primary/10 rounded-full dark:text-slate-400">
             <Pencil className="h-4 w-4" />
           </Button>
           <Dialog open={editing} onOpenChange={setEditing}>
@@ -210,7 +211,7 @@ export default function TaskItem({ task, onToggle, onDelete, isCompleted, onCarr
       {onDeleteFromToday ? (
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={`Remove ${task.title}`} className="h-11 w-11 md:h-8 md:w-8 text-black/60 hover:text-destructive hover:bg-destructive/10 rounded-full dark:text-slate-400 dark:hover:text-destructive">
+            <Button variant="ghost" size="icon" aria-label={`Remove ${task.title}`} className="h-8 w-7 sm:w-8 text-black/60 hover:text-destructive hover:bg-destructive/10 rounded-full dark:text-slate-400 dark:hover:text-destructive">
               <Trash2 className="h-4 w-4" />
             </Button>
           </AlertDialogTrigger>
@@ -229,7 +230,7 @@ export default function TaskItem({ task, onToggle, onDelete, isCompleted, onCarr
           </AlertDialogContent>
         </AlertDialog>
       ) : (
-        <Button variant="ghost" size="icon" onClick={onDelete} aria-label={`Delete ${task.title}`} className="h-11 w-11 md:h-8 md:w-8 text-black/60 hover:text-destructive hover:bg-destructive/10 rounded-full dark:text-slate-400 dark:hover:text-destructive">
+        <Button variant="ghost" size="icon" onClick={onDelete} aria-label={`Delete ${task.title}`} className="h-8 w-7 sm:w-8 text-black/60 hover:text-destructive hover:bg-destructive/10 rounded-full dark:text-slate-400 dark:hover:text-destructive">
           <Trash2 className="h-4 w-4" />
         </Button>
       )}

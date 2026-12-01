@@ -5,6 +5,7 @@
  */
 import type { ModelId } from '@/lib/types';
 import { requireUser } from '@/lib/session';
+import { serverDefaultModel } from '@/lib/ai-providers-server';
 import { runNotoraAgent } from '@/ai/adk/notora-agent';
 import type { ProposedAction } from '@/lib/agent-actions';
 
@@ -18,6 +19,6 @@ export type ContextualChatOutput = { response: string; modelId?: ModelId; pendin
 
 export async function contextualChat(input: ContextualChatInput, modelId: ModelId): Promise<ContextualChatOutput> {
   await requireUser();
-  const result = await runNotoraAgent({ ...input, modelKey: modelId || 'google::gemini-2.5-flash' });
+  const result = await runNotoraAgent({ ...input, modelKey: modelId || serverDefaultModel() });
   return { ...result, modelId };
 }

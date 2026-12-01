@@ -239,11 +239,14 @@ export function resolveModel(idOrKey: string | undefined | null, providers?: AIP
   return matches.find(m => m.provider === 'azure') ?? matches[0];
 }
 
+/** The app's default model: free on NVIDIA, fast, tool-capable and reads images. */
+export const DEFAULT_MODEL = 'nvidia::nvidia/nemotron-3.5-super-vl-120b-a12b';
+
 /** The key the app starts on at every launch. */
 export function defaultModelKey(providers?: AIProvider[]): string {
   const models = availableModels(providers);
-  // GPT-6 Luna when OpenAI is enabled, else a balanced-tagged model, else the first on offer.
-  return (models.find(m => m.id === 'gpt-6-luna') ?? models.find(m => m.tags.includes('balanced')) ?? models[0])?.key ?? 'google::gemini-2.5-flash';
+  // The NVIDIA default when NVIDIA is enabled, else a balanced-tagged model, else the first on offer.
+  return (models.find(m => m.key === DEFAULT_MODEL) ?? models.find(m => m.tags.includes('balanced')) ?? models[0])?.key ?? 'google::gemini-2.5-flash';
 }
 
 /**

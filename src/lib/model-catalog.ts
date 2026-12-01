@@ -9,13 +9,13 @@
  * already used here for `NEXT_PUBLIC_AZURE_OPENAI_DEPLOYMENT_NAME` — the
  * client needs to know what to offer, and real API keys must stay server-side.
  *
- *   NEXT_PUBLIC_AI_PROVIDERS=google,anthropic,openai,azure
+ *   NEXT_PUBLIC_AI_PROVIDERS=google,anthropic,openai,azure,nvidia
  *
  * The matching server-side key must also be set, or calls fail with a clear
  * error naming the missing variable.
  */
 
-export type AIProvider = 'google' | 'openai' | 'anthropic' | 'azure';
+export type AIProvider = 'google' | 'openai' | 'anthropic' | 'azure' | 'nvidia';
 
 /** Shown as a pill in the picker so the tradeoff is visible at a glance. */
 export type ModelTag = 'flagship' | 'balanced' | 'cheap' | 'fast' | 'reasoning' | 'legacy';
@@ -148,11 +148,35 @@ export const AZURE_MODELS: CatalogModel[] = [
     notes: 'Your Azure deployment — billed to Azure credits.' },
 ];
 
+/**
+ * NVIDIA build.nvidia.com — free OpenAI-compatible endpoint (NVIDIA_API_KEY).
+ * Free tier: roughly 40 requests/min per account, evaluation use only, no SLA.
+ * Ids from GET /v1/models on 2026-12-01; context set to 1M for every model
+ * (some actually serve less by default, e.g. Nemotron 3 Ultra defaults to 256K).
+ */
+const nvidia = (id: string, label: string, tags: ModelTag[], notes: string): CatalogModel => ({
+  key: `nvidia::${id}`, id, provider: 'nvidia', label, tags,
+  inputPerMTok: 0, outputPerMTok: 0, contextWindow: 1_000_000, notes,
+});
+export const NVIDIA_MODELS: CatalogModel[] = [
+  nvidia('moonshotai/kimi-k3.1-pro', 'Kimi K3.1 Pro', ['flagship', 'reasoning'], 'Strongest model here, but was timing out on NVIDIA as of 1 Dec 2026.'),
+  nvidia('mistralai/mistral-large-4-1t-a52b', 'Mistral Large 4', ['flagship'], 'Best model that works; speed varies (3s to over a minute).'),
+  nvidia('nvidia/nemotron-3-ultra-550b-a55b', 'Nemotron 3 Ultra', ['reasoning'], 'NVIDIA’s largest model; good with long inputs.'),
+  nvidia('stepfun-ai/step-5-preview', 'Step 5 (preview)', ['balanced'], 'Solid all-rounder.'),
+  nvidia('minimaxai/minimax-m3.1-flash', 'MiniMax M3.1 Flash', ['fast'], 'Quick replies.'),
+  nvidia('z-ai/glm-5.3-flash', 'GLM 5.3 Flash', ['fast'], 'Was not responding on NVIDIA as of 1 Dec 2026.'),
+  nvidia('nvidia/nemotron-3.5-super-vl-120b-a12b', 'Nemotron 3.5 Super VL', ['balanced'], 'Fast, and can read images.'),
+  nvidia('nvidia/nemotron-3.5-lightning-30b-a3b', 'Nemotron 3.5 Lightning', ['reasoning', 'fast'], 'Thinks before answering.'),
+  nvidia('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'Nemotron 3 Nano Omni', ['reasoning', 'cheap'], 'Small reasoning model.'),
+  nvidia('poolside/laguna-xs-2.1', 'Laguna XS 2.1', ['fast', 'cheap'], 'Fastest of these; light tasks.'),
+];
+
 export const PROVIDER_LABELS: Record<AIProvider, string> = {
   anthropic: 'Anthropic (Claude)',
   openai: 'OpenAI',
   google: 'Google Gemini',
   azure: 'Azure AI Foundry',
+  nvidia: 'NVIDIA (free)',
 };
 
 export const TAG_LABELS: Record<ModelTag, string> = {
@@ -165,10 +189,11 @@ const ALL_MODELS: Record<AIProvider, CatalogModel[]> = {
   openai: OPENAI_MODELS,
   google: GOOGLE_MODELS,
   azure: AZURE_MODELS,
+  nvidia: NVIDIA_MODELS,
 };
 
 /** Direct providers first — they're the ones you pick deliberately. */
-export const PROVIDER_ORDER: AIProvider[] = ['anthropic', 'openai', 'google', 'azure'];
+export const PROVIDER_ORDER: AIProvider[] = ['anthropic', 'openai', 'google', 'azure', 'nvidia'];
 
 /**
  * Providers enabled for this deployment. Defaults to Google + Azure, which is

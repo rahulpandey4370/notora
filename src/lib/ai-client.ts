@@ -26,6 +26,24 @@ import { tracked, usageFrom } from '@/lib/usage';
 let openAIClient: OpenAI | undefined;
 let anthropicClient: Anthropic | undefined;
 let azureClient: AzureOpenAI | undefined;
+let nvidiaClient: OpenAI | undefined;
+
+/** NVIDIA build.nvidia.com: free, OpenAI-compatible. Some models hang there, so cap the wait. */
+function getNvidiaClient(): OpenAI {
+  const apiKey = process.env.NVIDIA_API_KEY;
+  if (!apiKey) {
+    throw new Error('NVIDIA_API_KEY is not set. Add it to .env to use NVIDIA models.');
+  }
+  if (!nvidiaClient) {
+    nvidiaClient = new OpenAI({
+      apiKey,
+      baseURL: process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1',
+      timeout: 120_000,
+      maxRetries: 1,
+    });
+  }
+  return nvidiaClient;
+}
 
 function getOpenAIClient(): OpenAI {
   const apiKey = process.env.OPENAI_API_KEY;
@@ -229,6 +247,8 @@ export async function callStructuredLLM<T extends ZodSchema>(
       return callOpenAICompatible(getOpenAIClient(), apiModel, promptTemplate, input, outputSchema, meta);
     case 'azure':
       return callOpenAICompatible(getAzureClient(), apiModel, promptTemplate, input, outputSchema, meta);
+    case 'nvidia':
+      return callOpenAICompatible(getNvidiaClient(), apiModel, promptTemplate, input, outputSchema, meta);
     case 'google':
     default:
       return callGemini(apiModel, promptTemplate, input, outputSchema, promptName, inputSchema, meta);
@@ -250,7 +270,7 @@ function stripProviderPrefix(idOrKey: string): string {
 /** Only used for models absent from the catalog (e.g. a stale stored value). */
 function inferProvider(idOrKey: string): AIProvider {
   const [maybe] = idOrKey.split('::');
-  if (maybe !== idOrKey && ['google', 'openai', 'anthropic', 'azure'].includes(maybe)) {
+  if (maybe !== idOrKey && ['google', 'openai', 'anthropic', 'azure', 'nvidia'].includes(maybe)) {
     return maybe as AIProvider;
   }
   if (idOrKey.startsWith('claude-')) return 'anthropic';
@@ -440,11 +460,15 @@ export async function callToolChatLLM(
     }
     return { role: m.role, content: m.content };
   });
-  const response: any = await tracked(meta, () => retryable(() => getAzureClient().chat.completions.create({
+  // Azure and NVIDIA share the chat-completions wire format; NVIDIA takes the older max_tokens spelling.
+  const isNvidia = provider === 'nvidia';
+  const client = isNvidia ? getNvidiaClient() : getAzureClient();
+  const tokenParam = isNvidia ? 'max_tokens' : 'max_completion_tokens';
+  const response: any = await tracked(meta, () => retryable(() => client.chat.completions.create({
     model: apiModel,
     messages: oaMessages as any,
     ...(tools.length ? { tools: tools.map(t => ({ type: 'function' as const, function: t })) } : {}),
-    max_completion_tokens: config?.maxOutputTokens ?? MAX_TOKENS,
+    [tokenParam]: config?.maxOutputTokens ?? MAX_TOKENS,
   } as any)), (r: any) => usageFrom.openaiChat(r?.usage));
   const msg = response.choices?.[0]?.message ?? {};
   const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((c: any) => ({ id: c.id, name: c.function?.name, args: safeJson(c.function?.arguments) }));

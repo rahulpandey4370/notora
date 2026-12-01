@@ -34,6 +34,7 @@ export function resolveEnabledProviders(): AIProvider[] {
     openai: !!process.env.OPENAI_API_KEY,
     google: !!process.env.GEMINI_API_KEY,
     azure: !!(process.env.AZURE_OPENAI_API_KEY && process.env.AZURE_OPENAI_ENDPOINT),
+    nvidia: !!process.env.NVIDIA_API_KEY,
   };
 
   const detected = PROVIDER_ORDER.filter(p => hasKey[p]);

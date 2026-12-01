@@ -42,5 +42,5 @@ export function resolveEnabledProviders(): AIProvider[] {
   return detected.length ? detected : ['google', 'azure'];
 }
 
-/** The model a flow uses when the caller didn't pick one: the app's default (Nemotron 3.5 Super VL on NVIDIA when NVIDIA is enabled). */
+/** The model a flow uses when the caller didn't pick one: the app's default (Azure GPT-6 Luna; NVIDIA Nemotron when Azure is off). */
 export const serverDefaultModel = () => defaultModelKey(resolveEnabledProviders());

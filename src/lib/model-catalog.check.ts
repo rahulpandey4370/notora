@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import { defaultModelKey, startModelKey } from './model-catalog';
 
 const server = ['openai', 'google', 'azure', 'nvidia'] as const;
-const DEF = 'nvidia::nvidia/nemotron-3.5-super-vl-120b-a12b';
+const DEF = 'azure::gpt-6-luna';
+const NV_DEF = 'nvidia::nvidia/nemotron-3.5-super-vl-120b-a12b';
 // The bug: the browser's first guess (no server list → Google + Azure) is Gemini 2.5 Flash,
 // and it used to be kept because it was "still valid" in the server's list.
-assert.equal(defaultModelKey(['google', 'azure']), 'google::gemini-2.5-flash');
-assert.equal(startModelKey([...server]), DEF, 'no pick → the NVIDIA default when NVIDIA is on');
-assert.equal(startModelKey(['openai', 'google', 'azure']), 'openai::gpt-6.2-sol', 'without NVIDIA: a balanced model, never Luna');
+assert.equal(defaultModelKey(['google', 'azure']), DEF, 'the browser guess (Google + Azure) is Azure Luna too');
+assert.equal(defaultModelKey(['google']), 'google::gemini-2.5-flash');
+assert.equal(startModelKey([...server]), DEF, 'no pick → Azure GPT-6 Luna when Azure is on');
+assert.equal(startModelKey(['openai', 'google', 'nvidia']), NV_DEF, 'Azure off → the NVIDIA fallback');
+assert.ok(availableModels(['azure']).some(m => m.key === 'azure::gpt-6.1-terra' && m.contextWindow === 1_050_000), 'Terra offered on Azure');
+
 assert.equal(startModelKey([...server], null), DEF);
 assert.equal(startModelKey([...server], 'google::gemini-2.5-flash'), 'google::gemini-2.5-flash', 'a real pick is kept');
 assert.equal(startModelKey([...server], 'anthropic::claude-opus-5'), DEF, 'a pick no longer on offer falls back');

@@ -26,6 +26,24 @@ import { tracked, usageFrom } from '@/lib/usage';
 let openAIClient: OpenAI | undefined;
 let anthropicClient: Anthropic | undefined;
 let azureClient: AzureOpenAI | undefined;
+let azureResponsesClient: OpenAI | undefined;
+
+/**
+ * Azure OpenAI's v1 API (<resource>/openai/v1) for the Responses API. GPT-6.x deployments only
+ * accept function tools there ("use /v1/responses"), so Azure tool calls go through this client.
+ */
+function getAzureResponsesClient(): OpenAI {
+  const rawEndpoint = process.env.AZURE_OPENAI_ENDPOINT;
+  const apiKey = process.env.AZURE_OPENAI_API_KEY;
+  if (!rawEndpoint || !apiKey) {
+    throw new Error('AZURE_OPENAI_ENDPOINT / AZURE_OPENAI_API_KEY are not set.');
+  }
+  if (!azureResponsesClient) {
+    azureResponsesClient = new OpenAI({ baseURL: `${new URL(rawEndpoint).origin}/openai/v1`, apiKey, defaultHeaders: { 'api-key': apiKey } });
+  }
+  return azureResponsesClient;
+}
+
 let nvidiaClient: OpenAI | undefined;
 
 /** NVIDIA build.nvidia.com: free, OpenAI-compatible. Some models hang there, so cap the wait. */
@@ -427,6 +445,7 @@ export async function callToolChatLLM(
   if (provider === 'google') throw new Error('Gemini tool calls go through ADK\u2019s Gemini model, not callToolChatLLM.');
   // Current OpenAI reasoning models only take function tools on the Responses API.
   if (provider === 'openai') return openAIResponsesToolChat(apiModel, messages, tools, config, meta);
+  if (provider === 'azure') return openAIResponsesToolChat(apiModel, messages, tools, config, meta, getAzureResponsesClient());
 
   const oaMessages = messages.map(m => {
     if (m.role === 'tool') return { role: 'tool', tool_call_id: m.toolCallId, content: m.content };
@@ -441,7 +460,7 @@ export async function callToolChatLLM(
     }
     return { role: m.role, content: m.content };
   });
-  // Azure and NVIDIA share the chat-completions wire format; NVIDIA takes the older max_tokens spelling.
+  // NVIDIA speaks chat completions with the older max_tokens spelling (Azure tool calls use the Responses API above).
   const isNvidia = provider === 'nvidia';
   const client = isNvidia ? getNvidiaClient() : getAzureClient();
   const tokenParam = isNvidia ? 'max_tokens' : 'max_completion_tokens';
@@ -463,9 +482,9 @@ async function openAIResponsesToolChat(
   messages: ToolChatMessage[],
   tools: ToolSpec[],
   config: ToolChatConfig | undefined,
-  meta: ToolMeta
+  meta: ToolMeta,
+  client: OpenAI = getOpenAIClient()
 ): Promise<{ text: string; toolCalls: ToolCall[] }> {
-  const client = getOpenAIClient();
   const instructions = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
   const input: any[] = [];
   for (const m of messages) {

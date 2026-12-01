@@ -53,7 +53,7 @@ export const useModelStore = create<ModelStoreState>()(
         set((state) => ({
           availableModels: catalogModels(providers),
           // The user's own pick if it's still on offer, else the default for the
-          // server's list (DEFAULT_MODEL, on NVIDIA). Never the pre-hydration guess: see startModelKey.
+          // server's list (DEFAULT_MODEL, Azure GPT-6 Luna). Never the pre-hydration guess: see startModelKey.
           selectedModel: startModelKey(providers, state.pickedModel),
         })),
     }),
@@ -61,14 +61,14 @@ export const useModelStore = create<ModelStoreState>()(
       name: 'notora-model-selection',
       storage: createJSONStorage(() => localStorage),
       // Persisted: the web search switch and the model the user picked. With no
-      // pick the app starts on the default (DEFAULT_MODEL, on NVIDIA). The catalog always comes from code.
+      // pick the app starts on the default (DEFAULT_MODEL, Azure GPT-6 Luna). The catalog always comes from code.
       partialize: (state) => ({ webSearch: state.webSearch, pickedModel: state.pickedModel, areaModels: state.areaModels }),
-      // v1 (2026-12-01): the default moved from GPT-6 Luna to NVIDIA, so model picks saved before it
-      // are dropped once and every device starts on the new default. The web search switch is kept.
-      version: 1,
+      // v2 (2026-12-01): the default moved (v1: GPT-6 Luna → NVIDIA; v2: → Azure GPT-6 Luna), so model
+      // picks saved before it are dropped once and every device starts on the new default. Web search is kept.
+      version: 2,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Record<string, unknown>;
-        return version < 1 ? { ...p, pickedModel: null, areaModels: {} } : p;
+        return version < 2 ? { ...p, pickedModel: null, areaModels: {} } : p;
       },
       merge: (persisted, current) => {
         const p = persisted as { webSearch?: boolean; pickedModel?: unknown; areaModels?: unknown } | undefined;

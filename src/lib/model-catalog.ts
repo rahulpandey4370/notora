@@ -142,11 +142,23 @@ export const GOOGLE_MODELS: CatalogModel[] = [
  * named `gpt-5.4` and OpenAI's `gpt-5.4` are different endpoints with separate
  * billing, so both can be offered at once without one shadowing the other.
  */
-export const AZURE_MODELS: CatalogModel[] = [
-  { key: `azure::${AZURE_DEPLOYMENT}`, id: AZURE_DEPLOYMENT, provider: 'azure',
-    label: `${AZURE_DEPLOYMENT} (Azure)`, tags: [],
-    notes: 'Your Azure deployment — billed to Azure credits.' },
+// Deployments on the Azure OpenAI resource (AZURE_OPENAI_ENDPOINT), checked live 2026-12-01.
+// Context 1.05M (published), output capped at 128K by the deployment; the deployments'
+// per-minute token limits (Luna 100K, Terra 150K) cap a single request lower in practice.
+const AZURE_DEPLOYMENTS: CatalogModel[] = [
+  { key: 'azure::gpt-6-luna', id: 'gpt-6-luna', provider: 'azure',
+    label: 'GPT-6 Luna (Azure)', tags: ['cheap', 'fast'],
+    inputPerMTok: 0.1, cachedInputPerMTok: 0.01, outputPerMTok: 0.5, contextWindow: 1_050_000,
+    notes: 'The app default — billed to Azure credits.' },
+  { key: 'azure::gpt-6.1-terra', id: 'gpt-6.1-terra', provider: 'azure',
+    label: 'GPT-6.1 Terra (Azure)', tags: ['balanced'],
+    inputPerMTok: 1, cachedInputPerMTok: 0.05, outputPerMTok: 5, contextWindow: 1_050_000,
+    notes: 'Stronger mid tier — billed to Azure credits.' },
 ];
+export const AZURE_MODELS: CatalogModel[] = AZURE_DEPLOYMENTS.some(m => m.id === AZURE_DEPLOYMENT)
+  ? AZURE_DEPLOYMENTS
+  : [...AZURE_DEPLOYMENTS, { key: `azure::${AZURE_DEPLOYMENT}`, id: AZURE_DEPLOYMENT, provider: 'azure',
+      label: `${AZURE_DEPLOYMENT} (Azure)`, tags: [], notes: 'Your Azure deployment — billed to Azure credits.' }];
 
 /**
  * NVIDIA build.nvidia.com — free OpenAI-compatible endpoint (NVIDIA_API_KEY).
@@ -239,14 +251,17 @@ export function resolveModel(idOrKey: string | undefined | null, providers?: AIP
   return matches.find(m => m.provider === 'azure') ?? matches[0];
 }
 
-/** The app's default model: free on NVIDIA, fast, tool-capable and reads images. */
-export const DEFAULT_MODEL = 'nvidia::nvidia/nemotron-3.5-super-vl-120b-a12b';
+/** The app's default model: GPT-6 Luna on the Azure deployment (billed to Azure credits). */
+export const DEFAULT_MODEL = 'azure::gpt-6-luna';
+/** Used when Azure isn't enabled: free on NVIDIA, fast, tool-capable and reads images. */
+export const FALLBACK_DEFAULT_MODEL = 'nvidia::nvidia/nemotron-3.5-super-vl-120b-a12b';
 
 /** The key the app starts on at every launch. */
 export function defaultModelKey(providers?: AIProvider[]): string {
   const models = availableModels(providers);
-  // The NVIDIA default when NVIDIA is enabled, else a balanced-tagged model, else the first on offer.
-  return (models.find(m => m.key === DEFAULT_MODEL) ?? models.find(m => m.tags.includes('balanced')) ?? models[0])?.key ?? 'google::gemini-2.5-flash';
+  // Azure GPT-6 Luna, else the NVIDIA fallback, else a balanced-tagged model, else the first on offer.
+  return (models.find(m => m.key === DEFAULT_MODEL) ?? models.find(m => m.key === FALLBACK_DEFAULT_MODEL)
+    ?? models.find(m => m.tags.includes('balanced')) ?? models[0])?.key ?? 'google::gemini-2.5-flash';
 }
 
 /**

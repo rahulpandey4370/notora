@@ -56,8 +56,7 @@ export function WeeklyReview({ ctx }: { ctx: Ctx }) {
         })}
       </ol>
 
-      <AnimatePresence mode="wait" custom={dir} initial={false}>
-        <motion.div key={`${monday}-${step}`} custom={dir} variants={{ in: (d: number) => ({ opacity: 0, x: 60 * d }), on: { opacity: 1, x: 0 }, out: (d: number) => ({ opacity: 0, x: -60 * d }) }} initial="in" animate="on" exit="out" transition={{ duration: .26, ease: [.23, 1, .32, 1] }} className="mt-6 min-h-[340px]">
+        <motion.div key={`${monday}-${step}`} custom={dir} variants={{ in: (d: number) => ({ opacity: 0, x: 60 * d }), on: { opacity: 1, x: 0 } }} initial="in" animate="on" transition={{ duration: .26, ease: [.23, 1, .32, 1] }} className="mt-6 min-h-[340px]">
           {step === 0 && <>
             <h3 className="fit-display text-xl">What the week held</h3>
             <div className="mt-3 grid grid-cols-7 gap-1">{days.map((d, i) => { const c = book.count(d), m = moodOn(data, d); return (
@@ -88,7 +87,6 @@ export function WeeklyReview({ ctx }: { ctx: Ctx }) {
               : <button type="button" className="f-pill f-pill-primary mt-6 px-8" disabled={!review.mood} onClick={() => { set({ closedAt: new Date().toISOString() }); setCheer(c => c + 1); }}>Close the week</button>}
           </div>}
         </motion.div>
-      </AnimatePresence>
       <div className="mt-5 flex justify-between">
         {step > 0 ? <button type="button" className="f-pill" onClick={() => go(step - 1)}><ArrowLeft className="h-4 w-4" aria-hidden />Back</button> : <span />}
         {step < 4 && <button type="button" className="f-pill f-pill-primary" onClick={() => go(step + 1)}>{STEPS[step + 1]}<ArrowRight className="h-4 w-4" aria-hidden /></button>}

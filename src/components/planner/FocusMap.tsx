@@ -108,9 +108,8 @@ export function FocusMap({ ctx }: { ctx: Ctx }) {
   const at = (k: number) => { const a = (k / map.areas.length) * Math.PI * 2 - Math.PI / 2; return { x: 50 + Math.cos(a) * 36, y: 50 + Math.sin(a) * 36 }; };
   return (
     <Card label="Focus map" className="mx-auto max-w-5xl overflow-hidden">
-      <AnimatePresence mode="wait" initial={false}>
-        {area ? <motion.div key={area.id} initial={{ opacity: 0, scale: .6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .7 }} transition={{ duration: .3, ease: [.23, 1, .32, 1] }}><MindMap area={area} color={COLORS[i % COLORS.length]} onChange={n => set({ areas: map.areas.map(a => (a.id === n.id ? n : a)) })} onBack={() => setOpen(null)} /></motion.div>
-          : <motion.div key="orbit" initial={{ opacity: 0, scale: 1.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.6 }} transition={{ duration: .3, ease: [.23, 1, .32, 1] }}>
+        {area ? <motion.div key={area.id} initial={{ opacity: 0, scale: .6 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .3, ease: [.23, 1, .32, 1] }}><MindMap area={area} color={COLORS[i % COLORS.length]} onChange={n => set({ areas: map.areas.map(a => (a.id === n.id ? n : a)) })} onBack={() => setOpen(null)} /></motion.div>
+          : <motion.div key="orbit" initial={{ opacity: 0, scale: 1.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .3, ease: [.23, 1, .32, 1] }}>
             <Title hint="One centre, five areas. Open one to build its map." right={<button type="button" className="f-pill px-3 text-sm" aria-pressed={naming} onClick={() => setNaming(n => !n)}>{naming ? 'Done' : 'Rename'}</button>}>Focus map</Title>
             {naming ? <div className="mx-auto mt-5 grid max-w-md gap-2"><label className="f-muted text-xs font-semibold">Centre<SavedText className="f-input mt-1" value={map.title} onSave={t => t.trim() && set({ title: t.trim() })} /></label>{map.areas.map((a, k) => <label key={a.id} className="f-muted text-xs font-semibold">Area {k + 1}<SavedText className="f-input mt-1" value={a.text} onSave={t => t.trim() && set({ areas: map.areas.map(x => (x.id === a.id ? { ...x, text: t.trim() } : x)) })} /></label>)}</div>
               : <div className="relative mx-auto mt-2 aspect-square w-full max-w-[600px]">
@@ -124,7 +123,6 @@ export function FocusMap({ ctx }: { ctx: Ctx }) {
                     </motion.button></div></div>); })}
               </div>}
           </motion.div>}
-      </AnimatePresence>
     </Card>
   );
 }

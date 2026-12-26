@@ -34,7 +34,7 @@ export function PlannerCalendar({ ctx }: { ctx: Ctx }) {
   const [extra, setExtra] = useState({ before: 0, after: 0 });
   const [fresh, setFresh] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const grid = useRef<HTMLDivElement>(null), press = useRef<{ timer?: ReturnType<typeof setTimeout>; ev: PlannerEvent; x: number; y: number; grab: number } | null>(null);
+  const frame = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null), press = useRef<{ timer?: ReturnType<typeof setTimeout>; ev: PlannerEvent; x: number; y: number; grab: number } | null>(null);
   const dragging = useRef(false), justDragged = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
 
@@ -93,11 +93,11 @@ export function PlannerCalendar({ ctx }: { ctx: Ctx }) {
   };
   // Once an event is picked up by touch, the page must not scroll under it.
   useEffect(() => {
-    const el = grid.current; if (!el) return;
+    const el = frame.current; if (!el) return; // the frame, not the grid: the grid is replaced on every day or week change
     const stop = (e: TouchEvent) => { if (dragging.current) e.preventDefault(); };
     el.addEventListener('touchmove', stop, { passive: false });
     return () => el.removeEventListener('touchmove', stop);
-  }, [view, day]);
+  }, []);
 
   const saveDraft = () => {
     if (!draft?.title.trim()) return;
@@ -129,10 +129,9 @@ export function PlannerCalendar({ ctx }: { ctx: Ctx }) {
       </div>
       <div className="mt-3"><TypeToAdd ctx={ctx} examples={EXAMPLES} onAdded={p => { jump(p.date); if (view === 'month') setView(window.innerWidth < 700 ? 'day' : 'week'); }} /></div>
 
-      <div className="overflow-hidden">
-        <AnimatePresence mode="wait" initial={false} custom={dir}>
-          <motion.div key={view === 'month' ? month : `${view}-${days[0]}`} custom={dir}
-            initial={{ opacity: 0, x: 50 * dir, scale: .97 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, x: -50 * dir, scale: view === 'month' ? 1.12 : .97 }} transition={{ duration: .24, ease: [.23, 1, .32, 1] }}>
+      <div ref={frame} className="overflow-hidden">
+          <motion.div key={view === 'month' ? month : `${view}-${days[0]}`} 
+            initial={{ opacity: 0, x: 50 * dir, scale: view === 'week' ? .97 : .9 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={{ duration: .24, ease: [.23, 1, .32, 1] }}>
             {view === 'month' ? (
               <div className="grid grid-cols-7 gap-1 pt-2 sm:gap-1.5">
                 {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <span key={d} className="f-muted pb-1 text-center text-xs font-semibold">{d}</span>)}
@@ -206,7 +205,6 @@ export function PlannerCalendar({ ctx }: { ctx: Ctx }) {
               </div>
             )}
           </motion.div>
-        </AnimatePresence>
       </div>
 
       <AnimatePresence>

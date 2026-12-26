@@ -6,16 +6,16 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { v4 as uuidv4 } from 'uuid';
-import { CalendarDays, Flame, Leaf, ListChecks, Orbit, Settings2, Sparkles, Trash2, Trophy } from 'lucide-react';
+import { CalendarDays, Droplets, Flame, Leaf, ListChecks, Orbit, Redo2, Settings2, Sparkles, Trash2, Trophy } from 'lucide-react';
 import type { AppData, PlannerBook, PlannerState } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useFitLook } from '@/components/fit/Looks';
 import { fitSerif, handFont } from '@/components/fit/font';
 import { ensurePlanner, goalProgressFor, monthKeyOf, overallProgress, setBookStatus, setWater, unclaimedGifts, waterOn, weekKeyOf, PLANNER_YEAR } from '@/lib/planner';
-import { dayProgress, daysBetween, habitBook, waterTargetMl } from '@/lib/planner-habits';
+import { dayProgress, daysBetween, habitBook, waterTargetMl, yearGoalProgress } from '@/lib/planner-habits';
 import { addDays, valueOn } from '@/lib/fitness';
 import { series } from '@/lib/tracker-stats';
-import { doneOn, tasksOn } from '@/lib/task-status';
+import { doneOn, pastOpen, tasksOn } from '@/lib/task-status';
 import type { Ctx } from './ctx';
 import { BlurIn, Card, RingBar, Roll, SavedText, Title } from './bits';
 import { TreeScene, skyOf } from './TreePlant';
@@ -102,27 +102,51 @@ export function PlannerPage({ data, onDataChange, base = '' }: { data: AppData; 
             <Link href={`${base}/profile#planner`} className="f-muted flex min-h-12 shrink-0 items-center gap-2 px-4 text-sm font-semibold sm:ml-auto"><Settings2 className="h-4 w-4" aria-hidden />Goals &amp; gifts</Link>
           </nav>
 
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={tab} id="planner-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: .2 }}>
-              {tab === 'today' && <TodayTab ctx={ctx} sunday={sunday} onReview={() => openTab('review')} />}
+            {/* Enter only: waiting for the old tab's exit could leave a blank page when something inside it held the exit up. */}
+            <motion.div key={tab} id="planner-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .25 }}>
+              {tab === 'today' && <TodayTab ctx={ctx} sunday={sunday} onTab={openTab} />}
               {tab === 'calendar' && <PlannerCalendar ctx={ctx} />}
               {tab === 'year' && <YearTab ctx={ctx} />}
               {tab === 'map' && <FocusMap ctx={ctx} />}
               {tab === 'review' && <WeeklyReview ctx={ctx} />}
             </motion.div>
-          </AnimatePresence>
         </div>
       </div>
     </MotionConfig>
   );
 }
 
-function TodayTab({ ctx, sunday, onReview }: { ctx: Ctx; sunday: boolean; onReview: () => void }) {
+/** The five things a 2027 planner should do, each with where it stands; a tap goes there. */
+function FiveThings({ ctx, onTab }: { ctx: Ctx; onTab: (t: Tab) => void }) {
+  const { data, planner, book, today, now } = ctx;
+  const past = pastOpen(data.tasks, now), late = past.overdue.length + past.yesterday.length;
+  const goals = planner.yearGoals ?? [], met = goals.filter(g => yearGoalProgress(g, book).pct >= 1).length;
+  const to = (card: string) => () => document.querySelector(`#planner-panel [aria-label="${card}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const five = [
+    { icon: Droplets, color: '#3b9ed8', name: 'Water', now: `${Math.min(100, Math.round((waterOn(data, today) / waterTargetMl(data)) * 100))}%`, go: to('Water') },
+    { icon: Flame, color: '#e0905a', name: 'Streak', now: `${book.streak} ${book.streak === 1 ? 'day' : 'days'}, ${book.passes} ${book.passes === 1 ? 'pass' : 'passes'}`, go: to('Streak') },
+    { icon: Redo2, color: '#e07a98', name: 'Late tasks', now: late ? `${late} to move` : 'None', go: to('Tasks') },
+    { icon: Trophy, color: '#4caf7d', name: 'Goals', now: goals.length ? `${met} of ${goals.length} met` : 'Set one', go: () => onTab('year') },
+    { icon: ListChecks, color: '#9b7fe0', name: 'Sunday review', now: planner.reviews?.[weekKeyOf(today)]?.closedAt ? 'Closed' : 'Open', go: () => onTab('review') },
+  ];
+  return (
+    <ul className="f-scroll-x flex gap-2 overflow-x-auto pb-1 pt-1 lg:grid lg:grid-cols-5 lg:!pr-0 lg:![mask-image:none]">
+      {five.map(({ icon: Icon, color, name, now, go }, i) => (
+        <motion.li key={name} className="shrink-0" initial={{ opacity: 0, y: -50, rotate: i % 2 ? 9 : -9 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 14, delay: i * .07 }}>
+          <button type="button" onClick={go} className="f-card flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ color, background: `color-mix(in srgb, ${color} 18%, transparent)` }}><Icon className="h-5 w-5" aria-hidden /></span><span className="min-w-0"><b className="block text-sm">{name}</b><span className="f-muted block truncate text-xs">{now}</span></span></button>
+        </motion.li>
+      ))}
+    </ul>
+  );
+}
+
+function TodayTab({ ctx, sunday, onTab }: { ctx: Ctx; sunday: boolean; onTab: (t: Tab) => void }) {
   const { data, planner, today, save, onDataChange } = ctx;
   const thisWeek = planner.reviews?.[addDays(weekKeyOf(today), -7)]?.next ?? [];
   return (
     <div className="space-y-4">
-      {sunday && <button type="button" onClick={onReview} className="f-hero flex w-full items-center justify-between gap-3 p-4 text-left"><span><b className="fit-display block text-xl">It’s Sunday. Close the week?</b><span className="f-muted text-sm">Five short steps, and you start Monday clean.</span></span><span className="f-pill f-pill-primary shrink-0">Start</span></button>}
+      {sunday && <button type="button" onClick={() => onTab('review')} className="f-hero flex w-full items-center justify-between gap-3 p-4 text-left"><span><b className="fit-display block text-xl">It’s Sunday. Close the week?</b><span className="f-muted text-sm">Five short steps, and you start Monday clean.</span></span><span className="f-pill f-pill-primary shrink-0">Start</span></button>}
+      <FiveThings ctx={ctx} onTab={onTab} />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
         <div className="grid min-w-0 grid-cols-1 gap-4"><Habits ctx={ctx} /><Tasks ctx={ctx} /><ClearYourHead ctx={ctx} /><div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2"><TopThree ctx={ctx} week={thisWeek} /><CheckIn ctx={ctx} /><OneLine ctx={ctx} /><DaysSince ctx={ctx} /></div></div>
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">

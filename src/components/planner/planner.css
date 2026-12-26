@@ -17,6 +17,11 @@
 @keyframes pl-shake { 0%, 55%, 100% { transform: rotate(0); } 8% { transform: rotate(-2.4deg); } 18% { transform: rotate(2.4deg); } 28% { transform: rotate(-1.8deg); } 38% { transform: rotate(1.2deg); } 46% { transform: rotate(-.6deg); } }
 .pl-star { animation: pl-twinkle 3.2s ease-in-out var(--d) infinite alternate; }
 @keyframes pl-twinkle { from { opacity: .25; } to { opacity: 1; } }
+.pl-rays { animation: pl-turn 90s linear infinite; }
+@keyframes pl-turn { to { transform: rotate(360deg); } }
+.pl-bird { animation: pl-drift var(--t) linear var(--d) infinite; }
+.pl-shoot { opacity: 0; animation: pl-shoot 11s ease-in 3s infinite; }
+@keyframes pl-shoot { 0% { transform: translate(60px, -24px); opacity: 0; } 2% { opacity: 1; } 7%, 100% { transform: translate(-190px, 77px); opacity: 0; } }
 .pl-cloud { animation: pl-drift var(--t) linear var(--d) infinite; }
 @keyframes pl-drift { from { transform: translateX(-160px); } to { transform: translateX(1000px); } }
 .pl-fly { animation: pl-fly var(--t) ease-in-out var(--d) infinite alternate; }

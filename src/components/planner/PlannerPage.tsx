@@ -6,19 +6,19 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { v4 as uuidv4 } from 'uuid';
-import { CalendarDays, Droplets, Flame, Leaf, ListChecks, Orbit, Redo2, Settings2, Sparkles, Trash2, Trophy } from 'lucide-react';
+import { CalendarDays, Droplets, Flame, Leaf, ListChecks, Orbit, Redo2, Settings2, Trash2, Trophy } from 'lucide-react';
 import type { AppData, PlannerBook, PlannerState } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useFitLook } from '@/components/fit/Looks';
 import { fitSerif, handFont } from '@/components/fit/font';
-import { ensurePlanner, goalProgressFor, monthKeyOf, overallProgress, setBookStatus, setWater, unclaimedGifts, waterOn, weekKeyOf, PLANNER_YEAR } from '@/lib/planner';
-import { dayProgress, daysBetween, habitBook, waterTargetMl, yearGoalProgress } from '@/lib/planner-habits';
+import { ensurePlanner, goalProgressFor, monthKeyOf, setBookStatus, setWater, waterOn, weekKeyOf, PLANNER_YEAR } from '@/lib/planner';
+import { habitBook, waterTargetMl, yearGoalProgress } from '@/lib/planner-habits';
 import { addDays, valueOn } from '@/lib/fitness';
 import { series } from '@/lib/tracker-stats';
-import { doneOn, pastOpen, tasksOn } from '@/lib/task-status';
+import { pastOpen } from '@/lib/task-status';
 import type { Ctx } from './ctx';
-import { BlurIn, Card, RingBar, Roll, SavedText, Title } from './bits';
-import { TreeScene, skyOf } from './TreePlant';
+import { Card, RingBar, Title } from './bits';
+import { Hero } from './Hero';
 import { WaterGlass } from './WaterGlass';
 import { Supplements } from './Supplements';
 import { Habits, Streak } from './Habits';
@@ -57,16 +57,8 @@ export function PlannerPage({ data, onDataChange, base = '' }: { data: AppData; 
     const planner = ensurePlanner(data).planner, d = { ...data, planner };
     return { data: d, planner, today, now, book: habitBook(d, today), onDataChange, save: (patch: Partial<PlannerState>) => onDataChange({ ...d, planner: { ...planner, ...patch } }) };
   }, [data, today, now, onDataChange]);
-  const { data: d, planner, book, save } = ctx;
+  const { planner } = ctx;
 
-  const pct = useMemo(() => overallProgress(d, today), [d, today]);
-  const gifts = useMemo(() => unclaimedGifts(d), [d]);
-  const dayPct = dayProgress(d, book, today), c = book.count(today);
-  const pulse = c.done + tasksOn(d.tasks, today).filter(t => doneOn(t, today)).length + (planner.supplementLog?.[today]?.length ?? 0);
-  const year = Number(today.slice(0, 4)), yearPct = (daysBetween(`${year}-01-01`, today) + 1) / (daysBetween(`${year}-01-01`, `${year + 1}-01-01`));
-  const toGo = daysBetween(today, `${PLANNER_YEAR}-01-01`);
-  const dark = ['night', 'dusk'].includes(skyOf(now.getHours() + now.getMinutes() / 60));
-  const hour = now.getHours();
   const reviewed = planner.reviews?.[weekKeyOf(today)]?.closedAt, sunday = now.getDay() === 0 && !reviewed;
   const openTab = (t: Tab) => { setTab(t); tabs.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 
@@ -75,21 +67,7 @@ export function PlannerPage({ data, onDataChange, base = '' }: { data: AppData; 
       <div className={cn('fit-ui pl min-h-full', fitSerif.variable, handFont.variable)}>
         <div className="mx-auto w-full max-w-6xl space-y-4 p-3 pb-16 sm:p-6">
           <header>
-            <TreeScene pct={pct} pulse={pulse} gifts={gifts} now={now} onClaim={g => save({ gifts: planner.gifts.map(x => (x.id === g.id ? { ...x, claimedAt: new Date().toISOString() } : x)) })}>
-              <div className={`min-h-[550px] p-5 sm:min-h-[400px] sm:p-7 ${dark ? 'text-white' : 'text-[#12302c]'}`}>
-                <p className="font-semibold">{hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}</p>
-                <h1 className="fit-display text-5xl font-medium sm:text-7xl"><BlurIn text={format(now, 'd MMMM')} /></h1>
-                <div className="mt-5 flex items-center gap-4">
-                  <RingBar pct={dayPct} size={86} stroke={9} color={dark ? '#fff' : '#12605a'} track={dark ? 'rgb(255 255 255 / .28)' : 'rgb(255 255 255 / .6)'}><b className="text-lg"><Roll value={`${Math.round(dayPct * 100)}%`} /></b></RingBar>
-                  <div className="text-sm font-medium"><p>of today done</p><p className="mt-1 flex items-center gap-1"><Flame className="h-4 w-4" aria-hidden />{book.streak} day streak</p><p className="flex items-center gap-1"><Sparkles className="h-4 w-4" aria-hidden />{d.userStats.xp} XP</p></div>
-                </div>
-                <div className="mt-5 w-56 max-w-full">
-                  <div className="h-2 overflow-hidden rounded-full bg-white/45" role="img" aria-label={`${Math.round(yearPct * 100)}% of ${year} gone`}><motion.div className={`h-full rounded-full ${dark ? 'bg-white' : 'bg-[#12605a]'}`} initial={{ width: 0 }} animate={{ width: `${yearPct * 100}%` }} transition={{ duration: 1.4, ease: [.23, 1, .32, 1], delay: .3 }} /></div>
-                  <p className="mt-1 text-xs font-medium">{Math.round(yearPct * 100)}% of {year}{toGo > 0 ? `, ${toGo} days to ${PLANNER_YEAR}` : ''}</p>
-                </div>
-                <label className="mt-4 block w-56 max-w-full text-xs font-medium">Word of the year<SavedText className="fit-display block w-full bg-transparent text-3xl italic outline-none placeholder:text-current placeholder:opacity-50 focus:border-b focus:border-current" maxLength={24} placeholder="Choose one" value={planner.yearWord ?? ''} onSave={v => save({ yearWord: v.trim() || undefined })} /></label>
-              </div>
-            </TreeScene>
+            <Hero ctx={ctx} />
           </header>
 
           <nav ref={tabs} className="f-scroll-x flex scroll-mt-3 gap-1 overflow-x-auto" role="tablist" aria-label="Planner">

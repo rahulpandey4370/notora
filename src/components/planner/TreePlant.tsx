@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { AnimatePresence, motion } from 'framer-motion';
 import type { PlannerGift } from '@/lib/types';
 import { treeStage } from '@/lib/planner';
+import { moonOn, moonPath, skyAt, type SunTimes } from '@/lib/sky';
 import { Confetti } from './bits';
 
 type Branch = { angle: number; len: number; w: number; depth: number; kids: Branch[]; leaves: { x: number; y: number; r: number; s: number; c: number }[]; t: number };
@@ -31,8 +32,6 @@ const SEASONS = {
   autumn: { leaf: ['#d9843b', '#e6a344', '#c9593a'], bloom: '#ffd873', falls: '#e08b3f', ground: ['#cbb377', '#a99158'] },
 } as const;
 const seasonOf = (month: number) => (month <= 1 || month === 11 ? 'winter' : month <= 4 ? 'spring' : month <= 8 ? 'summer' : 'autumn');
-const SKIES = { night: ['#0c1a34', '#23395e', '#3b5674'], dawn: ['#6f86b8', '#f0b8a0', '#fbe3c0'], day: ['#7cc0e4', '#b9e0ee', '#e9f6ef'], dusk: ['#46457f', '#c96f7c', '#f5b98a'] } as const;
-export const skyOf = (hour: number) => (hour < 5 || hour >= 20 ? 'night' : hour < 8 ? 'dawn' : hour < 17 ? 'day' : 'dusk');
 
 const vars = (v: Record<string, string>) => v as CSSProperties;
 
@@ -67,7 +66,7 @@ const spot = (i: number, n: number) => ({ x: ((i * 73) % 97) / 97 * n, d: ((i * 
  * The year as a living scene. The tree grows with goal progress, the light follows the clock, leaves follow the
  * season, and every new thing done today (`pulse`) shakes a few leaves loose. An earned gift drops to the grass.
  */
-export function TreeScene({ pct, pulse, gifts, now, onClaim, children }: { pct: number; pulse: number; gifts: PlannerGift[]; now: Date; onClaim: (g: PlannerGift) => void; children: ReactNode }) {
+export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { sun: SunTimes; pct: number; pulse: number; gifts: PlannerGift[]; now: Date; onClaim: (g: PlannerGift) => void; children: ReactNode }) {
   const tree = useMemo(plant, []);
   const ref = useRef<HTMLDivElement>(null);
   const [burst, setBurst] = useState(0);
@@ -82,34 +81,53 @@ export function TreeScene({ pct, pulse, gifts, now, onClaim, children }: { pct: 
   }, []);
 
   const hour = now.getHours() + now.getMinutes() / 60;
-  const sky = skyOf(hour), night = sky === 'night', season = SEASONS[seasonOf(now.getMonth())];
+  const sky = skyAt(hour, sun), night = sky.night > .5, season = SEASONS[seasonOf(now.getMonth())];
   const full = Math.min(1, pct), blooming = full >= .7;
   const grown = 1.3 + full * (DEPTH - .3); // a sapling even at 0, every twig out at 1
-  // Sun from 5 to 20, moon otherwise: both cross left to right.
-  const arc = night ? ((hour + 4) % 24) / 9 : (hour - 5) / 15;
-  const orb = { x: 60 + arc * 680, y: 150 - Math.sin(arc * Math.PI) * 105 };
+  // The sun climbs from behind the hills at sunrise and sinks behind them at sunset; the moon takes the hours between.
+  const day = (hour - sun.rise) / (sun.set - sun.rise), dark = ((hour - sun.set + 24) % 24) / (24 - sun.set + sun.rise);
+  const at = (t: number) => ({ x: 385 + t * 385, y: 262 - Math.sin(Math.max(-.12, Math.min(1.12, t)) * Math.PI) * 196 });
+  const sunAt = at(day), moonAt = at(dark), sunUp = day > -.12 && day < 1.12, moonUp = dark > .02 && dark < .98 && (day < 0 || day > 1);
+  const low = Math.max(0, 1 - Math.sin(Math.max(0, Math.min(1, day)) * Math.PI) * 2.2); // 1 at the horizon, 0 once it is well up
+  const moon = moonOn(now), dim = (1 - .58 * Math.max(sky.night, sky.dark ? .6 : 0)).toFixed(2);
   const gift = gifts[0];
 
   const claim = () => { if (!gift || opening) return; setOpening(gift.id); timer.current = setTimeout(() => { onClaim(gift); setOpening(null); }, 1300); };
 
   return (
-    <div ref={ref} className="pl-scene" style={{ background: `linear-gradient(${SKIES[sky].join(',')})`, transition: 'background 1s' }}>
+    <div ref={ref} className="pl-scene" style={{ background: `linear-gradient(${sky.colors.join(',')})` }}>
       <svg viewBox="0 0 800 360" preserveAspectRatio="xMaxYMax slice" className="absolute inset-x-0 bottom-0 -z-10 h-[52%] w-full overflow-visible sm:h-full" aria-hidden>
         <defs>
           <linearGradient id="pl-bark" x1="0" x2="1"><stop stopColor="#6d4a30" /><stop offset=".55" stopColor="#93694a" /><stop offset="1" stopColor="#7a5439" /></linearGradient>
-          <radialGradient id="pl-glow"><stop stopColor={night ? '#dfe9ff' : '#fff3c4'} stopOpacity=".85" /><stop offset="1" stopColor={night ? '#dfe9ff' : '#fff3c4'} stopOpacity="0" /></radialGradient>
+          <radialGradient id="pl-glow"><stop stopColor={low > .4 ? '#ffd9a0' : '#fff3c4'} stopOpacity=".9" /><stop offset="1" stopColor="#ffc27a" stopOpacity="0" /></radialGradient>
+          <radialGradient id="pl-moonglow"><stop stopColor="#dfe9ff" stopOpacity=".55" /><stop offset="1" stopColor="#dfe9ff" stopOpacity="0" /></radialGradient>
+          <radialGradient id="pl-haze"><stop stopColor="#ffb46b" stopOpacity=".85" /><stop offset="1" stopColor="#ff8f70" stopOpacity="0" /></radialGradient>
+          <linearGradient id="pl-sun" x1="0" x2="0" y1="0" y2="1"><stop stopColor={low > .4 ? '#ffe7a3' : '#fff6cf'} /><stop offset="1" stopColor={low > .4 ? '#ff9d5c' : '#ffe08a'} /></linearGradient>
+          <clipPath id="pl-above"><path d="M-900 -900 H1700 V236 H800 C660 262 540 240 390 262 C260 282 140 246 0 292 H-900Z" /></clipPath>
         </defs>
-        {night && Array.from({ length: 38 }, (_, i) => <circle key={i} className="pl-star" cx={(i * .7549 % 1) * 800} cy={(i * .5698 % 1) * 190} r={i % 5 ? 1 : 1.8} fill="#fff" style={vars({ '--d': `${-spot(i, 1).d}s` })} />)}
-        <circle cx={orb.x} cy={orb.y} r="80" fill="url(#pl-glow)" />
-        <circle cx={orb.x} cy={orb.y} r="21" fill={night ? '#f3f6ff' : sky === 'day' ? '#fff0b0' : '#ffd29a'} />
-        {night && <circle cx={orb.x + 8} cy={orb.y - 5} r="17" fill={SKIES.night[0]} opacity=".9" />}
+        {sky.night > 0 && <g opacity={sky.night}>{Array.from({ length: 38 }, (_, i) => <circle key={i} className="pl-star" cx={(i * .7549 % 1) * 800} cy={(i * .5698 % 1) * 190} r={i % 5 ? 1 : 1.8} fill="#fff" style={vars({ '--d': `${-spot(i, 1).d}s` })} />)}
+          <path className="pl-shoot" d="M640 30 l-54 22" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" /></g>}
+        <path d={Array.from({ length: 25 }, (_, i) => { const p = at(i / 24); return `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }).join(' ')} fill="none" stroke="#fff" strokeWidth="1.2" strokeDasharray="1 7" strokeLinecap="round" opacity=".55" />
+        {low > 0 && sunUp && <ellipse cx={sunAt.x} cy="262" rx="250" ry="66" fill="url(#pl-haze)" opacity={low} />}
+        <g clipPath="url(#pl-above)">
+          {sunUp && <g transform={`translate(${sunAt.x.toFixed(1)} ${sunAt.y.toFixed(1)})`}>
+            <circle r="92" fill="url(#pl-glow)" />
+            <g className="pl-rays" stroke={low > .4 ? '#ffd08a' : '#fff1b8'} strokeWidth="2.6" strokeLinecap="round" opacity=".75">{Array.from({ length: 12 }, (_, i) => <path key={i} d={`M0 ${i % 2 ? -34 : -32} V${i % 2 ? -41 : -48}`} transform={`rotate(${i * 30})`} />)}</g>
+            <circle r="24" fill="url(#pl-sun)" />
+          </g>}
+          {moonUp && <g transform={`translate(${moonAt.x.toFixed(1)} ${moonAt.y.toFixed(1)})`}>
+            <circle r="78" fill="url(#pl-moonglow)" opacity={.35 + moon.lit * .65} /><circle r="22" fill="#33466b" />
+            <g transform="rotate(-18)"><path d={moonPath(moon.phase, 22)} fill="#f4f6ff" /><g fill="#c3cde6" opacity=".45"><circle cx="8" cy="-7" r="4" /><circle cx="-7" cy="-3" r="3" /><circle cx="3" cy="9" r="5" /><circle cx="-9" cy="9" r="2.2" /></g></g>
+          </g>}
+        </g>
+        {low > 0 && sunUp && [0, 1, 2, 3].map(i => <g key={i} className="pl-bird" style={vars({ '--t': `${26 + i * 3}s`, '--d': `${-i * 1.7 - 9}s` })}><path d={`M${i * 17} ${104 + (i % 2) * 11} q4 -6 8 0 q4 -6 8 0`} fill="none" stroke={sky.dark ? '#2b2745' : '#4d5a78'} strokeWidth="1.8" strokeLinecap="round" /></g>)}
         {!night && [0, 1, 2].map(i => (
           <g key={i} className="pl-cloud" style={vars({ '--t': `${70 + i * 26}s`, '--d': `${-20 - i * 34}s` })} fill="#fff" opacity={.75 - i * .15}>
             <g transform={`translate(0 ${44 + i * 36}) scale(${1 - i * .2})`}><ellipse cx="50" cy="20" rx="50" ry="14" /><circle cx="38" cy="12" r="17" /><circle cx="62" cy="9" r="21" /></g>
           </g>
         ))}
-        <path d="M0 292 C140 246 260 282 390 262 C540 240 660 262 800 236 V360 H0Z" fill={season.ground[1]} opacity={night ? .35 : .55} />
-        <path d="M0 322 C170 290 330 326 480 306 C620 288 720 312 800 298 V360 H0Z" fill={season.ground[0]} style={{ filter: night ? 'brightness(.42)' : undefined }} />
+        <path d="M0 292 C140 246 260 282 390 262 C540 240 660 262 800 236 V360 H0Z" fill={season.ground[1]} opacity=".55" style={{ filter: `brightness(${dim})` }} />
+        <path d="M0 322 C170 290 330 326 480 306 C620 288 720 312 800 298 V360 H0Z" fill={season.ground[0]} style={{ filter: `brightness(${dim})` }} />
 
         <g transform="translate(400 0)" style={{ filter: night ? 'brightness(.78)' : undefined }}>
           <ellipse cx="200" cy="322" rx={40 + full * 90} ry="9" fill="#000" opacity=".16" />
@@ -141,6 +159,8 @@ export function TreeScene({ pct, pulse, gifts, now, onClaim, children }: { pct: 
         </g>
       </svg>
 
+      {/* Keeps the words readable over every sky. */}
+      <div className="absolute inset-0 -z-10" style={{ background: `linear-gradient(100deg, ${sky.dark ? 'rgb(14 18 48 / .55)' : 'rgb(255 255 255 / .42)'}, transparent 58%)` }} aria-hidden />
       {children}
 
       <p className="absolute bottom-3 right-4 inline-block rounded-full bg-black/35 px-3 py-1 text-xs font-semibold text-white first-letter:uppercase backdrop-blur" role="img" aria-label={`Your tree is a ${treeStage(full)}: ${Math.round(full * 100)}% of this week and month's goals`}>

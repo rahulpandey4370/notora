@@ -308,8 +308,81 @@ export interface PlannerEvent {
   /** 'block' = time blocked off (focus / busy), 'event' = regular calendar event. */
   kind: 'event' | 'block';
   notes?: string;
+  /** Weekdays it repeats on (0 = Monday), from `date` on. Unset = once. */
+  repeat?: number[];
+  /** Days (yyyy-MM-dd) a repeating event is left out: moved or deleted on that day only. */
+  skipOn?: string[];
+  /** Days it was marked done. */
+  doneOn?: string[];
 }
-export interface PlannerState { goals: PlannerGoal[]; gifts: PlannerGift[]; books: PlannerBook[]; events?: PlannerEvent[] }
+
+/** Where a habit's tick comes from. Everything but 'manual' is worked out from logged data. */
+export type HabitSource = 'manual' | 'water' | 'supplements' | 'steps' | 'gym' | 'journal' | 'sleep' | 'tracker';
+export interface PlannerHabit {
+  id: string; name: string; color: string; source: HabitSource;
+  /** Source 'tracker' only. */
+  trackerId?: string;
+  target?: number;
+  /** First day it counts (yyyy-MM-dd). Unset (the starter habits) = as far back as the data goes. */
+  since?: string;
+  /** Removed from this day on; earlier days keep it, so history doesn't change. */
+  removedOn?: string;
+}
+export type SupplementSlot = 'morning' | 'midday' | 'evening' | 'night';
+export interface PlannerSupplement {
+  id: string; name: string; dose?: string; slot: SupplementSlot; color: string;
+  /** Weekdays (0 = Monday). Unset = every day. */
+  days?: number[];
+  /** Doses left; counts down as they are taken. */
+  stock?: number;
+  since: string; removedOn?: string;
+}
+/** A year goal: milestones to tick, an amount to add up, or days a habit was done. */
+export interface PlannerYearGoal {
+  id: string; title: string; area?: string; color: string; due?: string;
+  type: 'milestones' | 'amount' | 'habit';
+  milestones?: { id: string; text: string; done: boolean }[];
+  current?: number; target?: number; unit?: string;
+  habitId?: string;
+  /** Habit goals count from this day. */
+  from?: string;
+}
+/** What a day holds that no other part of Notora stores. Mood and energy are 1-5. */
+export interface PlannerDay {
+  mood?: number; energy?: number; line?: string; focusMin?: number; pages?: number;
+  top3?: { text: string; done: boolean }[];
+}
+export interface PlannerReview { proud?: string; heavy?: string; differently?: string; next?: string[]; mood?: number; closedAt?: string }
+/** Something you're staying off: days since, with the best run so far. */
+export interface PlannerSince { id: string; name: string; since: string; best: number }
+export interface MapNode { id: string; text: string; children: MapNode[] }
+export interface PlannerFocusMap { title: string; areas: MapNode[] }
+
+export interface PlannerState {
+  goals: PlannerGoal[]; gifts: PlannerGift[]; books: PlannerBook[]; events?: PlannerEvent[];
+  habits?: PlannerHabit[];
+  /** Hand-ticked habit ids per day. */
+  habitTicks?: Record<string, string[]>;
+  /** Missed days covered by a rest pass. */
+  restDays?: string[];
+  supplements?: PlannerSupplement[];
+  /** Supplement ids taken per day. */
+  supplementLog?: Record<string, string[]>;
+  yearGoals?: PlannerYearGoal[];
+  days?: Record<string, PlannerDay>;
+  /** Weekly reviews by the week's Monday. */
+  reviews?: Record<string, PlannerReview>;
+  since?: PlannerSince[];
+  yearWord?: string;
+  /** Life wheel: area name to a score out of 10. */
+  wheel?: Record<string, number>;
+  focusMap?: PlannerFocusMap;
+  /** One glass, in ml. */
+  glassMl?: number;
+  pagesGoal?: number;
+  /** Set while the focus timer runs (ISO), so it survives a reload. */
+  focusStartedAt?: string;
+}
 
 export interface ProgressPhoto { id: string; date: string; path: string; pose: 'front' | 'side' | 'back'; note?: string }
 export interface FitnessProfile { sex: 'male' | 'female'; birthYear: number; heightCm: number }

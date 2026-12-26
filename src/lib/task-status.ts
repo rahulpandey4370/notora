@@ -142,6 +142,9 @@ export function carriedForward(task: Task): Task {
   return { ...rest, date: ymd(addDays(parseISO(task.date!), 1)), carryForwardCount: (task.carryForwardCount || 0) + 1, originalXp: task.originalXp || getTaskXp(task) };
 }
 
+/** Move a late one-off task straight to `day`: one carry, however many days late it was. */
+export const movedTo = (task: Task, day: string): Task => ({ ...carriedForward(task), date: day });
+
 /**
  * The hour (today) until which yesterday's unticked tasks are not yet overdue. Until then they are simply
  * "from yesterday": no overdue styling, no Carry forward. Used by the Tasks page, the Dashboard and the suggestions.

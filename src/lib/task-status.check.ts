@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import type { Task } from './types';
 import { weekKey } from './week';
-import { carriedForward, doneOn, monthXp, overdueOn, pastOpen, showsOn, skipOn, skippedOn, statusOn, taskDay, tasksOn, toggleOn, weekXp, OVERDUE_GRACE_HOUR } from './task-status';
+import { carriedForward, movedTo, doneOn, monthXp, overdueOn, pastOpen, showsOn, skipOn, skippedOn, statusOn, taskDay, tasksOn, toggleOn, weekXp, OVERDUE_GRACE_HOUR } from './task-status';
 
 // Saturday 28 Nov 2026; its Mon–Sun week is 23–29 Nov.
 const SAT = new Date(2026, 10, 28, 15, 0, 0);
@@ -125,4 +125,7 @@ assert.deepEqual(pastOpen([junk, old3], at(15)), { yesterday: [], overdue: [old3
 // Week and month XP don't move when a task is marked won't do.
 const before = [weekXp([yday, old3], SAT), monthXp([yday, old3], SAT)];
 assert.deepEqual([weekXp([yday, skipped], SAT), monthXp([yday, skipped], SAT)], before);
+// Moved straight to today: one carry however late, the original XP kept, and any won't do cleared.
+const late = movedTo({ ...old3, skipped: ['x'] }, '2026-11-28');
+assert.deepEqual([late.date, late.carryForwardCount, late.originalXp, late.skipped], ['2026-11-28', (old3.carryForwardCount ?? 0) + 1, 25, undefined]);
 console.log('task-status: all checks passed');

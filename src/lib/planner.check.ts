@@ -46,14 +46,43 @@ assert.equal(logWater(logged, 250, '2026-12-22', () => 'x').logTrackers[0].logs.
 
 console.log('planner.check: ok');
 
+// Weight counts down to its target and is full once met (it used to read 0 at the target).
+import { goalProgress, setWater, waterOn, clampEvent, dowOf, eventsOn, fmtTime, layoutDay, moveEvent, weekDays } from './planner';
+import type { PlannerEvent } from './types';
+assert.equal(goalProgress(70, 70, 'weight'), 1);
+assert.equal(goalProgress(68, 70, 'weight'), 1);
+assert.ok(goalProgress(80, 70, 'weight') > 0.8 && goalProgress(80, 70, 'weight') < 1);
+assert.equal(goalProgress(0, 70, 'weight'), 0, 'no reading');
+
+// Water goes to the tracker the goal points at, can be taken back, and never goes below 0.
+const other: AppData = { ...base, logTrackers: [...base.logTrackers, { id: 'bottle', name: 'Bottle', unit: 'ml', logs: [] }], planner: { ...base.planner!, goals: [{ ...defaultGoals()[0], trackerId: 'bottle' }] } };
+const poured = logWater(other, 250, '2026-12-22', () => 'x');
+assert.equal(poured.logTrackers[1].logs[0].value, 250);
+assert.equal(poured.logTrackers[0].logs.length, 1, 'the Water tracker is untouched');
+assert.equal(waterOn(logWater(poured, -400, '2026-12-22', () => 'x'), '2026-12-22'), 0);
+assert.equal(waterOn(setWater(poured, 900, '2026-12-22', () => 'x'), '2026-12-22'), 900);
+
 // Calendar events
-import { CAL_START_HOUR, clampEvent, eventsOn, weekDays, fmtTime } from './planner';
-const evData: AppData = { ...base, planner: { ...base.planner!, events: [{ id: 'e1', title: 'Deep work', date: '2026-12-21', startMin: 540, endMin: 600, kind: 'block' }, { id: 'e2', title: 'Lunch', date: '2026-12-21', startMin: 780, endMin: 840, kind: 'event' }] } };
-assert.equal(eventsOn(evData, '2026-12-21').length, 2);
-assert.equal(eventsOn(evData, '2026-12-22').length, 0);
-assert.equal(weekDays('2026-12-21').length, 7);
+const ev = (p: Partial<PlannerEvent>): PlannerEvent => ({ id: 'e', title: 'E', date: '2026-12-21', startMin: 540, endMin: 600, kind: 'event', ...p });
+const evs = [ev({ id: 'b', startMin: 780, endMin: 840 }), ev({ id: 'a' })];
+assert.deepEqual(eventsOn(evs, '2026-12-21').map(e => e.id), ['a', 'b']);
+assert.equal(eventsOn(evs, '2026-12-22').length, 0);
+assert.equal(eventsOn(undefined, '2026-12-22').length, 0);
 assert.equal(weekDays('2026-12-21')[6], '2026-12-27');
+assert.equal(dowOf('2026-12-21'), 0); assert.equal(dowOf('2026-12-27'), 6);
 assert.equal(fmtTime(540), '09:00');
-assert.equal(clampEvent({ id: 'x', title: 'Late', date: '2026-12-21', startMin: 23 * 60 + 30, endMin: 0, kind: 'event' }).endMin, 23 * 60 + 15, 'clamped to cal end');
-assert.ok(CAL_START_HOUR < 23);
+assert.deepEqual([clampEvent(ev({ startMin: 1430, endMin: 0 })).startMin, clampEvent(ev({ startMin: 1430, endMin: 0 })).endMin], [1425, 1440], 'stays inside the day');
+
+const gym = ev({ id: 'gym', repeat: [0, 2, 4] });
+assert.equal(eventsOn([gym], '2026-12-23')[0].date, '2026-12-23', 'Wednesday');
+assert.equal(eventsOn([gym], '2026-12-22').length, 0, 'not Tuesday');
+assert.equal(eventsOn([gym], '2026-12-18').length, 0, 'not before it starts');
+const movedOne = moveEvent([gym], 'gym', '2026-12-23', '2026-12-24', 600, () => 'new');
+assert.equal(eventsOn(movedOne, '2026-12-23').length, 0, 'that day moved');
+assert.deepEqual(eventsOn(movedOne, '2026-12-24').map(e => [e.id, e.startMin, e.endMin]), [['new', 600, 660]]);
+assert.equal(eventsOn(movedOne, '2026-12-25')[0].id, 'gym', 'the other days stay');
+assert.equal(moveEvent([ev({})], 'e', '2026-12-21', '2026-12-22', 1430, () => 'n')[0].endMin, 1440, 'a move keeps its length inside the day');
+
+const lay = layoutDay([ev({ id: '1' }), ev({ id: '2', startMin: 570, endMin: 630 }), ev({ id: '3', startMin: 600, endMin: 660 }), ev({ id: '4', startMin: 700, endMin: 760 })]);
+assert.deepEqual([lay.get('1'), lay.get('2'), lay.get('3'), lay.get('4')], [{ col: 0, cols: 2 }, { col: 1, cols: 2 }, { col: 0, cols: 2 }, { col: 0, cols: 1 }]);
 console.log('planner calendar checks: ok');

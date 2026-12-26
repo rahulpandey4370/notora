@@ -42,17 +42,22 @@ export function waterTracker(data: AppData, goal?: PlannerGoal): AppData['logTra
   return data.logTrackers.find(t => t.name.trim().toLowerCase() === 'water');
 }
 
-/** Add `ml` to today's water entry (one entry per day, summed). Creates the tracker if missing. */
-export function logWater(data: AppData, ml: number, today: string, newId: () => string): AppData {
-  const existing = waterTracker(data);
+/** Set the day's water to `ml` (one entry per day) on the tracker the water goal points at. Creates "Water" if missing. */
+export function setWater(data: AppData, ml: number, day: string, newId: () => string): AppData {
+  const existing = waterTracker(data, data.planner?.goals.find(g => g.kind === 'water'));
   const tracker = existing ?? { id: newId(), name: 'Water', unit: 'ml', logs: [] as AppData['logTrackers'][number]['logs'] };
-  const entry = tracker.logs.find(l => l.date === today);
-  const logs = entry
-    ? tracker.logs.map(l => (l.date === today ? { ...l, value: l.value + ml } : l))
-    : [...tracker.logs, { id: `planner-water-${today}`, date: today, value: ml }];
+  const value = Math.max(0, Math.round(ml));
+  const [first, ...extra] = tracker.logs.filter(l => l.date === day);
+  const logs = first
+    ? tracker.logs.filter(l => !extra.includes(l)).map(l => (l === first ? { ...l, value } : l))
+    : [...tracker.logs, { id: `planner-water-${day}`, date: day, value }];
   const next = { ...tracker, logs };
   return { ...data, logTrackers: existing ? data.logTrackers.map(t => (t.id === existing.id ? next : t)) : [...data.logTrackers, next] };
 }
+export const waterOn = (data: AppData, day: string): number =>
+  (waterTracker(data, data.planner?.goals.find(g => g.kind === 'water'))?.logs ?? []).filter(l => l.date === day).reduce((s, l) => s + l.value, 0);
+/** Add `ml` (negative takes back) to the day's water. */
+export const logWater = (data: AppData, ml: number, day: string, newId: () => string) => setWater(data, waterOn(data, day) + ml, day, newId);
 
 const inRange = (d: string, from: string, to: string) => d >= from && d <= to;
 const sumTracker = (_data: AppData, t: AppData['logTrackers'][number] | undefined, from: string, to: string) =>
@@ -90,10 +95,11 @@ export function goalValue(data: AppData, goal: PlannerGoal, from: string, to: st
   }
 }
 
-/** Progress 0..1+ for a target; weight met when latest reading is at or below target. */
+/** Progress 0..1+ for a target. Weight counts down to its target: 1 once the latest reading is at or below it. */
 export function goalProgress(value: number, target: number | undefined, kind: PlannerGoalKind): number {
   if (!target || target <= 0) return 0;
-  return kind === 'weight' ? Math.max(0, 1 - value / target) : value / target;
+  if (kind === 'weight') return value > 0 ? Math.min(1, target / value) : 0;
+  return value / target;
 }
 export const goalMet = (value: number, target: number | undefined, kind: PlannerGoalKind) =>
   target != null && target > 0 && (kind === 'weight' ? value > 0 && value <= target : value >= target);
@@ -142,13 +148,46 @@ export const setBookStatus = (book: PlannerBook, status: PlannerBook['status'], 
   status === 'finished' ? { ...book, status, finishedAt: new Date(`${today}T12:00:00`).toISOString() } : { ...book, status, finishedAt: undefined };
 
 // --- Calendar events (Google-style week view) ------------------------------------------------
-export const CAL_START_HOUR = 5;
-export const CAL_END_HOUR = 23;
-export const eventsOn = (data: AppData, day: string): PlannerEvent[] =>
-  (data.planner?.events ?? []).filter(e => e.date === day).sort((a, b) => (a.allDay ? 0 : a.startMin) - (b.allDay ? 0 : b.startMin));
+export const DAY_MIN = 24 * 60;
+/** Weekday of a day, Monday = 0. */
+export const dowOf = (ymd: string) => (new Date(`${ymd}T00:00:00Z`).getUTCDay() + 6) % 7;
+export const eventShowsOn = (e: PlannerEvent, day: string) =>
+  e.repeat?.length ? day >= e.date && e.repeat.includes(dowOf(day)) && !e.skipOn?.includes(day) : e.date === day;
+/** The day's events, all-day first. A repeating event comes back dated `day`. */
+export const eventsOn = (events: PlannerEvent[] | undefined, day: string): PlannerEvent[] =>
+  (events ?? []).filter(e => eventShowsOn(e, day)).map(e => ({ ...e, date: day }))
+    .sort((a, b) => (a.allDay ? -1 : a.startMin) - (b.allDay ? -1 : b.startMin));
 export const weekDays = (monday: string) => Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 export const fmtTime = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+/** Keep an event inside its day and at least 15 minutes long. */
 export const clampEvent = (e: PlannerEvent): PlannerEvent => {
-  const startMin = Math.max(0, Math.min(CAL_END_HOUR * 60, e.startMin));
-  return { ...e, startMin, endMin: Math.max(startMin + 15, Math.min(CAL_END_HOUR * 60, e.endMin || startMin + 60)) };
+  const startMin = Math.max(0, Math.min(DAY_MIN - 15, e.startMin));
+  return { ...e, startMin, endMin: Math.max(startMin + 15, Math.min(DAY_MIN, e.endMin > e.startMin ? e.endMin : startMin + 60)) };
 };
+/** Move an event seen on `from` to `day` at `startMin`, same length. One day of a repeating event moves alone. */
+export function moveEvent(events: PlannerEvent[], id: string, from: string, day: string, startMin: number, newId: () => string): PlannerEvent[] {
+  return events.flatMap(e => {
+    if (e.id !== id) return [e];
+    const start = Math.max(0, Math.min(DAY_MIN - (e.endMin - e.startMin), startMin));
+    const moved = { ...e, date: day, startMin: start, endMin: start + e.endMin - e.startMin };
+    if (!e.repeat?.length) return [moved];
+    if (day === from && start === e.startMin) return [e];
+    const { repeat: _r, skipOn: _s, doneOn: _d, ...once } = moved;
+    return [{ ...e, skipOn: [...(e.skipOn ?? []), from] }, { ...once, id: newId() }];
+  });
+}
+/** Side-by-side columns for timed events that overlap: each event's column and how many share its cluster. */
+export function layoutDay(events: PlannerEvent[]): Map<string, { col: number; cols: number }> {
+  const out = new Map<string, { col: number; cols: number }>();
+  let cluster: PlannerEvent[] = [], ends: number[] = [], until = -1;
+  const close = () => { for (const e of cluster) out.get(e.id)!.cols = ends.length; cluster = []; ends = []; };
+  for (const e of events.filter(x => !x.allDay).sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin)) {
+    if (e.startMin >= until) close();
+    let col = ends.findIndex(end => end <= e.startMin);
+    if (col < 0) col = ends.length;
+    ends[col] = e.endMin; until = Math.max(until, e.endMin);
+    out.set(e.id, { col, cols: 1 }); cluster.push(e);
+  }
+  close();
+  return out;
+}

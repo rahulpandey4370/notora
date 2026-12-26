@@ -16,8 +16,8 @@ const parentOf = (n: MapNode, id: string): MapNode | null => (n.children.some(c 
 
 type Spot = { node: MapNode; x: number; y: number; side: 1 | -1; px: number; py: number; depth: number };
 const COL = 178, ROW = 54;
-/** First-level branches alternate right and left of the centre; each subtree gets as many rows as it has leaves. */
-function place(root: MapNode): Spot[] {
+/** First-level branches alternate right and left of the centre (all right on a phone); each subtree gets as many rows as it has leaves. */
+function place(root: MapNode, oneSided: boolean): Spot[] {
   const rows = (n: MapNode): number => Math.max(1, n.children.reduce((s, c) => s + rows(c), 0)), out: Spot[] = [];
   const lay = (n: MapNode, side: 1 | -1, depth: number, top: number, px: number, py: number) => {
     const y = top + (rows(n) * ROW) / 2, x = side * depth * COL;
@@ -25,7 +25,7 @@ function place(root: MapNode): Spot[] {
     let t = top; for (const c of n.children) { lay(c, side, depth + 1, t, x, y); t += rows(c) * ROW; }
   };
   for (const side of [1, -1] as const) {
-    const mine = root.children.filter((_, i) => (i % 2 ? -1 : 1) === side);
+    const mine = root.children.filter((_, i) => (i % 2 && !oneSided ? -1 : 1) === side);
     let top = (-mine.reduce((s, c) => s + rows(c), 0) * ROW) / 2;
     for (const c of mine) { lay(c, side, 1, top, 0, 0); top += rows(c) * ROW; }
   }
@@ -36,11 +36,13 @@ function MindMap({ area, color, onChange, onBack }: { area: MapNode; color: stri
   const [sel, setSel] = useState<string | null>(null), [text, setText] = useState('');
   const [cam, setCam] = useState({ x: 0, y: 0, z: 1 });
   const box = useRef<HTMLDivElement>(null), pan = useRef<{ x: number; y: number } | null>(null);
-  const spots = useMemo(() => place(area), [area]);
+  const [narrow] = useState(() => window.innerWidth < 700); // only opened by a tap, so there is a window
+  const spots = useMemo(() => place(area, narrow), [area, narrow]);
   const fit = () => {
     const b = box.current; if (!b) return;
-    const w = Math.max(1, ...spots.map(s => Math.abs(s.x) + 100)) * 2, h = Math.max(200, ...spots.map(s => Math.abs(s.y) + 50)) * 1.05 * 2;
-    setCam({ x: 0, y: 0, z: Math.max(.4, Math.min(1.1, b.clientWidth / w, b.clientHeight / h)) });
+    const x0 = Math.min(-80, ...spots.map(s => s.x - 90)), x1 = Math.max(80, ...spots.map(s => s.x + 90)), h = Math.max(200, ...spots.map(s => Math.abs(s.y) + 50)) * 1.05 * 2;
+    const z = Math.max(.35, Math.min(1.1, b.clientWidth / (x1 - x0), b.clientHeight / h));
+    setCam({ x: (-(x0 + x1) / 2) * z, y: 0, z });
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(fit, []); // once on opening: later edits keep your place
@@ -76,7 +78,7 @@ function MindMap({ area, color, onChange, onBack }: { area: MapNode; color: stri
         onPointerDown={e => { if ((e.target as HTMLElement).closest('button,input')) return; pan.current = { x: e.clientX - cam.x, y: e.clientY - cam.y }; e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerMove={e => { if (pan.current) { const p = pan.current; setCam(c => ({ ...c, x: e.clientX - p.x, y: e.clientY - p.y })); } }} onPointerUp={() => { pan.current = null; }} onPointerCancel={() => { pan.current = null; }}>
         <div className="absolute left-1/2 top-1/2" style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})` }}>
-          <svg className="absolute overflow-visible" width="1" height="1" aria-hidden>{spots.map(s => <motion.path key={s.node.id} initial={{ pathLength: 0 }} animate={{ pathLength: 1, d: `M${s.px} ${s.py} C${s.px + s.side * COL * .55} ${s.py} ${s.x - s.side * COL * .5} ${s.y} ${s.x} ${s.y}` }} transition={{ type: 'spring', stiffness: 140, damping: 20 }} fill="none" stroke={color} strokeWidth={Math.max(1.5, 4 - s.depth)} strokeOpacity=".65" strokeLinecap="round" />)}</svg>
+          <svg className="absolute overflow-visible" width="1" height="1" aria-hidden>{spots.map(s => <motion.path key={s.node.id} initial={{ pathLength: 0, d: `M${s.px} ${s.py} C${s.px} ${s.py} ${s.px} ${s.py} ${s.px} ${s.py}` }} animate={{ pathLength: 1, d: `M${s.px} ${s.py} C${s.px + s.side * COL * .55} ${s.py} ${s.x - s.side * COL * .5} ${s.y} ${s.x} ${s.y}` }} transition={{ type: 'spring', stiffness: 140, damping: 20 }} fill="none" stroke={color} strokeWidth={Math.max(1.5, 4 - s.depth)} strokeOpacity=".65" strokeLinecap="round" />)}</svg>
           <div className="absolute flex h-32 w-32 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full p-3 text-center" style={{ background: 'var(--f-card)', boxShadow: `0 0 0 5px ${color}, 0 0 50px color-mix(in srgb, ${color} 55%, transparent)` }}>
             <span className="fit-display text-xl">{area.text}</span><button type="button" onMouseDown={stay} aria-label={`Add a branch to ${area.text}`} onClick={() => addTo(area.id)} className="absolute -bottom-5 flex h-11 w-11 items-center justify-center rounded-full text-white" style={{ background: color }}><Plus className="h-5 w-5" aria-hidden /></button></div>
           <AnimatePresence>{spots.map(s => (

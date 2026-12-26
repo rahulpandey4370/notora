@@ -38,6 +38,7 @@ const vars = (v: Record<string, string>) => v as CSSProperties;
 
 function BranchSvg({ b, grown, leaf, bloom }: { b: Branch; grown: number; leaf: readonly string[]; bloom: string | null }) {
   const s = Math.max(0, Math.min(1, grown - b.depth)); // each level opens once the one below is nearly out
+  const tuft = Math.max(0, Math.min(1, b.depth + 2 - grown));
   const bend = (b.t - .5) * b.len * .3;
   return (
     <g transform={`rotate(${b.angle.toFixed(1)})`}>
@@ -51,6 +52,8 @@ function BranchSvg({ b, grown, leaf, bloom }: { b: Branch; grown: number; leaf: 
                 : <path d="M0 8 C-7 3 -6 -5 0 -10 C6 -5 7 3 0 8Z" fill={leaf[l.c]} />}
             </g>
           ))}
+          {/* Young growth: the tip carries leaves until its own branches are out, so a small tree is never bare. */}
+          {b.depth < 4 && tuft > 0 && <g className="pl-grow" style={{ transform: `translate(0, ${-b.len}px) scale(${(tuft * (1.9 - b.depth * .2)).toFixed(3)})` }}>{[-78, 74, -36, 38, 0].map((r, i) => <path key={r} d="M0 0 C-9 -6 -8 -18 0 -25 C8 -18 9 -6 0 0Z" transform={`rotate(${r})`} fill={leaf[i % 3]} />)}</g>}
           <g transform={`translate(0 ${-b.len + 1})`}>{b.kids.map((k, i) => <BranchSvg key={i} b={k} grown={grown} leaf={leaf} bloom={bloom} />)}</g>
         </g>
       </g>
@@ -91,12 +94,12 @@ export function TreeScene({ pct, pulse, gifts, now, onClaim, children }: { pct: 
 
   return (
     <div ref={ref} className="pl-scene" style={{ background: `linear-gradient(${SKIES[sky].join(',')})`, transition: 'background 1s' }}>
-      <svg viewBox="0 0 800 360" preserveAspectRatio="xMaxYMax slice" className="absolute inset-0 -z-10 h-full w-full" aria-hidden>
+      <svg viewBox="0 0 800 360" preserveAspectRatio="xMaxYMax slice" className="absolute inset-x-0 bottom-0 -z-10 h-[52%] w-full overflow-visible sm:h-full" aria-hidden>
         <defs>
           <linearGradient id="pl-bark" x1="0" x2="1"><stop stopColor="#6d4a30" /><stop offset=".55" stopColor="#93694a" /><stop offset="1" stopColor="#7a5439" /></linearGradient>
           <radialGradient id="pl-glow"><stop stopColor={night ? '#dfe9ff' : '#fff3c4'} stopOpacity=".85" /><stop offset="1" stopColor={night ? '#dfe9ff' : '#fff3c4'} stopOpacity="0" /></radialGradient>
         </defs>
-        {night && Array.from({ length: 38 }, (_, i) => <circle key={i} className="pl-star" cx={spot(i, 800).x} cy={(i * 47) % 190} r={i % 5 ? 1 : 1.8} fill="#fff" style={vars({ '--d': `${-spot(i, 1).d}s` })} />)}
+        {night && Array.from({ length: 38 }, (_, i) => <circle key={i} className="pl-star" cx={(i * .7549 % 1) * 800} cy={(i * .5698 % 1) * 190} r={i % 5 ? 1 : 1.8} fill="#fff" style={vars({ '--d': `${-spot(i, 1).d}s` })} />)}
         <circle cx={orb.x} cy={orb.y} r="80" fill="url(#pl-glow)" />
         <circle cx={orb.x} cy={orb.y} r="21" fill={night ? '#f3f6ff' : sky === 'day' ? '#fff0b0' : '#ffd29a'} />
         {night && <circle cx={orb.x + 8} cy={orb.y - 5} r="17" fill={SKIES.night[0]} opacity=".9" />}

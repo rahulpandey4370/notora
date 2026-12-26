@@ -93,7 +93,7 @@ export function Flower({ bloom, color, className }: { bloom: number; color: stri
           {Array.from({ length: 8 }, (_, i) => (
             <g key={i} transform={`rotate(${open ? i * 45 : (i - 3.5) * 5})`}>
               <motion.path d="M0 0 C-7 -6 -6 -17 0 -21 C6 -17 7 -6 0 0Z" fill={i % 2 ? color : `color-mix(in srgb, ${color} 70%, white)`}
-                initial={false} animate={{ scale: open ? 1 : .42 + bloom * .3 }} transition={{ type: 'spring', stiffness: 170, damping: 11, delay: open ? i * .035 : 0 }} style={{ transformOrigin: '0px 0px' }} />
+                initial={false} animate={{ scale: open ? 1 : .42 + bloom * .3 }} transition={{ type: 'spring', stiffness: 170, damping: 11, delay: open ? i * .035 : 0 }} style={{ originX: .5, originY: 1 }} />
             </g>
           ))}
           <motion.circle r="4.6" fill="#f6cf5a" initial={false} animate={{ scale: open ? 1 : 0 }} transition={{ type: 'spring', stiffness: 260, damping: 12, delay: open ? .28 : 0 }} />

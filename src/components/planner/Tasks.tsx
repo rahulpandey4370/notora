@@ -40,9 +40,9 @@ export function TypeToAdd({ ctx, onAdded, examples }: { ctx: Ctx; onAdded?: (p: 
         <input className="f-input" value={text} onChange={e => setText(e.target.value)} placeholder="Type it like you’d say it: dentist tue 4pm" aria-label="Add a task or event" />
         <button className="f-pill f-pill-primary pl-mini px-0" aria-label="Add" disabled={!parsed}><Plus className="h-5 w-5" aria-hidden /></button>
       </div>
-      <div className="mt-2 flex min-h-11 flex-wrap items-center gap-2" aria-live="polite">
+      <div className="f-scroll-x mt-2 flex min-h-11 items-center gap-2 overflow-x-auto sm:flex-wrap" aria-live="polite">
         {parsed ? <motion.span key={parsed.kind} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--f-soft)] px-3 py-1.5 text-sm font-medium text-[var(--f-deep)]"><KindIcon p={parsed} />{parsed.kind === 'event' ? 'Event' : 'Task'}: {parsed.title}, {describe(parsed, ctx.today)}</motion.span>
-          : examples?.map(x => <button key={x} type="button" className="f-chip font-normal" onClick={() => setText(x)}>{x}</button>)}
+          : examples?.map(x => <button key={x} type="button" className="f-chip shrink-0 font-normal" onClick={() => setText(x)}>{x}</button>)}
       </div>
     </form>
   );

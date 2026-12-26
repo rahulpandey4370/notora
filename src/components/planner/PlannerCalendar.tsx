@@ -69,7 +69,8 @@ export function PlannerCalendar({ ctx }: { ctx: Ctx }) {
     const p = { ev, x: e.clientX, y: e.clientY, grab: ((e.clientY - box.top) / HOUR_PX) * 60 + h0 * 60 - ev.startMin };
     press.current = p; justDragged.current = false;
     const el = e.currentTarget, id = e.pointerId;
-    if (e.pointerType !== 'mouse') press.current.timer = setTimeout(() => { if (press.current !== p) return; dragging.current = true; try { el.setPointerCapture(id); } catch { /* finger already up */ } setDrag(land(p, p.x, p.y)); }, HOLD_MS);
+    if (e.pointerType === 'mouse') el.setPointerCapture(id); // now, or a quick flick leaves the event before its first move
+    else press.current.timer = setTimeout(() => { if (press.current !== p) return; dragging.current = true; try { el.setPointerCapture(id); } catch { /* finger already up */ } setDrag(land(p, p.x, p.y)); }, HOLD_MS);
   };
   const move = (e: React.PointerEvent<HTMLElement>) => {
     const p = press.current; if (!p) return;
@@ -77,7 +78,7 @@ export function PlannerCalendar({ ctx }: { ctx: Ctx }) {
     if (!dragging.current) {
       if (!far) return;
       if (e.pointerType !== 'mouse') { cancel(); return; }
-      dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId);
+      dragging.current = true;
     }
     setDrag(land(p, e.clientX, e.clientY));
   };

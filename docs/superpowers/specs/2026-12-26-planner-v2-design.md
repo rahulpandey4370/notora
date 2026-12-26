@@ -1,4 +1,4 @@
-# Planner 2027 v2: design (draft, awaiting approval)
+# Planner 2027 v2: design (approved 2026-12-26 ("Build it"), built)
 
 ## Intent
 Take the first version of `/planner` further, using 50 screenshots as reference for features, not as a look to copy. Add the "5 things a 2027 planner should do", and make the tree, calendar, water and supplement tracking feel like modern motion graphics.

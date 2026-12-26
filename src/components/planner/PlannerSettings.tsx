@@ -34,14 +34,16 @@ export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataC
   const [monthly, setMonthly] = useState('');
   const [trackerId, setTrackerId] = useState('');
 
-  const [giftPeriod, setGiftPeriod] = useState<'week' | 'month'>('week');
+  const [giftPeriod, setGiftPeriod] = useState(1); // index into `periods`; next week by default
   const [giftGoalId, setGiftGoalId] = useState('');
   const [giftText, setGiftText] = useState('');
 
   const today = format(new Date(), 'yyyy-MM-dd');
-  const nextWeek = weekKeyOf(addDays(today, 7));
-  const nextMonth = monthKeyOf(addDays(monthEnd(monthKeyOf(today)), 1));
-  const periodKey = giftPeriod === 'week' ? nextWeek : nextMonth;
+  const periods = [
+    { period: 'week', key: weekKeyOf(today), label: 'this week' }, { period: 'week', key: weekKeyOf(addDays(today, 7)), label: 'next week' },
+    { period: 'month', key: monthKeyOf(today), label: 'this month' }, { period: 'month', key: monthKeyOf(addDays(monthEnd(monthKeyOf(today)), 1)), label: 'next month' },
+  ] as const;
+  const when = periods[giftPeriod];
 
   const addGoal = () => {
     if (!weekly && !monthly) return;
@@ -51,7 +53,7 @@ export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataC
   };
   const addGift = () => {
     if (!giftText.trim() || !planner.goals.length) return;
-    save({ gifts: [...planner.gifts, { id: uuidv4(), period: giftPeriod, periodKey, goalId: giftGoalId || planner.goals[0].id, text: giftText.trim() }] });
+    save({ gifts: [...planner.gifts, { id: uuidv4(), period: when.period, periodKey: when.key, goalId: giftGoalId || planner.goals[0].id, text: giftText.trim() }] });
     setGiftText('');
   };
 
@@ -98,19 +100,17 @@ export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataC
               <button type="button" className="f-pill px-2 py-1 text-xs" aria-label={`Remove gift ${g.text}`} onClick={() => save({ gifts: planner.gifts.filter(x => x.id !== g.id) })}><Trash2 className="h-3.5 w-3.5" aria-hidden /></button>
             </li>
           ))}
-          {!planner.gifts.length && <li className="f-muted text-sm">No gifts yet — set a treat for next {giftPeriod}.</li>}
+          {!planner.gifts.length && <li className="f-muted text-sm">No gifts yet. Set a treat for {when.label}.</li>}
         </ul>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <div className="flex gap-2" role="group" aria-label="Gift period">
-            {(['week', 'month'] as const).map(p => (
-              <button key={p} type="button" className="f-pill flex-1 capitalize" data-on={giftPeriod === p} onClick={() => setGiftPeriod(p)}>{p} · {p === 'week' ? nextWeek : nextMonth}</button>
-            ))}
-          </div>
+          <select className="f-input" value={giftPeriod} onChange={e => setGiftPeriod(Number(e.target.value))} aria-label="When the gift is for">
+            {periods.map((p, i) => <option key={p.label} value={i}>For {p.label}</option>)}
+          </select>
           <select className="f-input" value={giftGoalId} onChange={e => setGiftGoalId(e.target.value)} aria-label="Gift goal" disabled={!planner.goals.length}>
             {planner.goals.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}
           </select>
           <input className="f-input sm:col-span-2" placeholder="Your treat, e.g. A milkshake" value={giftText} onChange={e => setGiftText(e.target.value)} onKeyDown={e => e.key === 'Enter' && addGift()} />
-          <button type="button" className="f-pill f-pill-primary sm:col-span-2" onClick={addGift} disabled={!giftText.trim() || !planner.goals.length}><Plus className="h-4 w-4" aria-hidden />Add gift for {giftPeriod === 'week' ? nextWeek : nextMonth}</button>
+          <button type="button" className="f-pill f-pill-primary sm:col-span-2" onClick={addGift} disabled={!giftText.trim() || !planner.goals.length}><Plus className="h-4 w-4" aria-hidden />Add gift for {when.label}</button>
         </div>
       </div>
     </div>

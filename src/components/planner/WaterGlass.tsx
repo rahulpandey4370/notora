@@ -97,7 +97,7 @@ export function WaterGlass({ today, target, glassMl, onSet, onGlass }: { today: 
 
       <div className="mt-2 flex gap-2">
         <button type="button" className="f-pill pl-mini px-0" aria-label={`Take back ${glassMl} ml`} onClick={() => nudge(-glassMl)} disabled={!today}><Minus className="h-4 w-4" aria-hidden /></button>
-        <motion.button type="button" whileTap={{ scale: .97 }} className="f-pill flex-1 border-transparent bg-[#2f7fc0] text-white" onClick={add}><Plus className="h-4 w-4" aria-hidden />Pour a glass</motion.button>
+        <motion.button type="button" whileTap={{ scale: .97 }} className="f-pill flex-1 !border-transparent !bg-[#2673b0] !text-white" onClick={add}><Plus className="h-4 w-4" aria-hidden />Pour a glass</motion.button>
       </div>
       <label className="f-muted mt-3 flex items-center gap-3 text-xs font-semibold"><span className="w-24 shrink-0 tabular-nums">Glass: {size} ml</span>
         <input type="range" min={100} max={600} step={25} value={size} onChange={e => setSize(Number(e.target.value))} onPointerUp={() => size !== glassMl && onGlass(size)} onKeyUp={() => size !== glassMl && onGlass(size)} className="h-6 min-w-0 flex-1 accent-[#2f7fc0]" />

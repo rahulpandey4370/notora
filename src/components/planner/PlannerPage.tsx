@@ -76,7 +76,7 @@ export function PlannerPage({ data, onDataChange, base = '' }: { data: AppData; 
         <div className="mx-auto w-full max-w-6xl space-y-4 p-3 pb-16 sm:p-6">
           <header>
             <TreeScene pct={pct} pulse={pulse} gifts={gifts} now={now} onClaim={g => save({ gifts: planner.gifts.map(x => (x.id === g.id ? { ...x, claimedAt: new Date().toISOString() } : x)) })}>
-              <div className={`min-h-[440px] p-5 sm:min-h-[400px] sm:p-7 ${dark ? 'text-white' : 'text-[#12302c]'}`}>
+              <div className={`min-h-[550px] p-5 sm:min-h-[400px] sm:p-7 ${dark ? 'text-white' : 'text-[#12302c]'}`}>
                 <p className="font-semibold">{hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}</p>
                 <h1 className="fit-display text-5xl font-medium sm:text-7xl"><BlurIn text={format(now, 'd MMMM')} /></h1>
                 <div className="mt-5 flex items-center gap-4">
@@ -123,14 +123,14 @@ function TodayTab({ ctx, sunday, onReview }: { ctx: Ctx; sunday: boolean; onRevi
   return (
     <div className="space-y-4">
       {sunday && <button type="button" onClick={onReview} className="f-hero flex w-full items-center justify-between gap-3 p-4 text-left"><span><b className="fit-display block text-xl">It’s Sunday. Close the week?</b><span className="f-muted text-sm">Five short steps, and you start Monday clean.</span></span><span className="f-pill f-pill-primary shrink-0">Start</span></button>}
-      <div className="grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
-        <div className="grid min-w-0 gap-4"><Habits ctx={ctx} /><Tasks ctx={ctx} /><ClearYourHead ctx={ctx} /><div className="grid items-start gap-4 sm:grid-cols-2"><TopThree ctx={ctx} week={thisWeek} /><CheckIn ctx={ctx} /><OneLine ctx={ctx} /><DaysSince ctx={ctx} /></div></div>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
+        <div className="grid min-w-0 grid-cols-1 gap-4"><Habits ctx={ctx} /><Tasks ctx={ctx} /><ClearYourHead ctx={ctx} /><div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2"><TopThree ctx={ctx} week={thisWeek} /><CheckIn ctx={ctx} /><OneLine ctx={ctx} /><DaysSince ctx={ctx} /></div></div>
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
           <WaterGlass today={waterOn(data, today)} target={waterTargetMl(data)} glassMl={planner.glassMl ?? 250} onSet={ml => onDataChange(setWater(data, ml, today, uuidv4))} onGlass={glassMl => save({ glassMl })} />
           <Supplements ctx={ctx} /><Streak ctx={ctx} />
         </div>
       </div>
-      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3"><Sleep ctx={ctx} /><Focus ctx={ctx} /><Reading ctx={ctx} /></div>
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3"><Sleep ctx={ctx} /><Focus ctx={ctx} /><Reading ctx={ctx} /></div>
     </div>
   );
 }
@@ -150,7 +150,7 @@ function YearTab({ ctx }: { ctx: Ctx }) {
   return (
     <div className="space-y-4">
       <YearGoals ctx={ctx} /><YearGrid ctx={ctx} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <LifeWheel ctx={ctx} />
         <Card label="Books">
           <Title hint={`${read} finished in ${PLANNER_YEAR}`}>Books</Title>

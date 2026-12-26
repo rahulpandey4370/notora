@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import type { PlannerYearGoal } from '@/lib/types';
-import { COLORS, daysBetween, habitsOf, yearGoalProgress } from '@/lib/planner-habits';
+import { COLORS, daysBetween, habitsOf, tone, yearGoalProgress } from '@/lib/planner-habits';
 import type { Ctx } from './ctx';
 import { Card, Confetti, RingBar, Roll, Title } from './bits';
 
@@ -18,7 +18,7 @@ function Goal({ g, ctx, set, remove }: { g: PlannerYearGoal; ctx: Ctx; set: (p: 
   return (
     <motion.li layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .9 }} className="relative rounded-3xl border border-[var(--f-line)] p-4">
       <div className="flex items-center gap-3">
-        <RingBar pct={pct} size={58} stroke={6} color={g.color}><b className="text-xs tabular-nums">{Math.round(pct * 100)}%</b></RingBar>
+        <RingBar pct={pct} size={58} stroke={6} color={tone(g.color)}><b className="text-xs tabular-nums">{Math.round(pct * 100)}%</b></RingBar>
         <div className="min-w-0 flex-1"><h3 className="font-semibold leading-tight">{g.title}</h3>
           <p className="f-muted text-sm">{[g.area, left == null ? null : left < 0 ? `${-left} days past` : left === 0 ? 'due today' : `${left} days left`].filter(Boolean).join(', ')}</p></div>
         <button type="button" className="f-icon-btn pl-mini border-0" aria-label={`Remove goal ${g.title}`} onClick={remove}><Trash2 className="f-muted h-4 w-4" aria-hidden /></button>
@@ -26,14 +26,14 @@ function Goal({ g, ctx, set, remove }: { g: PlannerYearGoal; ctx: Ctx; set: (p: 
       {g.type === 'milestones' ? (
         <ul className="mt-2">{(g.milestones ?? []).map(m => (
           <li key={m.id}><button type="button" role="checkbox" aria-checked={m.done} className="flex min-h-11 w-full items-center gap-2.5 text-left text-sm" onClick={() => set({ milestones: g.milestones!.map(x => (x.id === m.id ? { ...x, done: !x.done } : x)) })}>
-            <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 text-white" style={m.done ? { background: g.color, borderColor: g.color } : { borderColor: 'var(--f-sec)' }}>{m.done && <Check className="h-3 w-3" strokeWidth={4} aria-hidden />}</span><span className={m.done ? 'f-muted line-through' : ''}>{m.text}</span></button></li>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 text-white" style={m.done ? { background: tone(g.color), borderColor: tone(g.color) } : { borderColor: 'var(--f-sec)' }}>{m.done && <Check className="h-3 w-3" strokeWidth={4} aria-hidden />}</span><span className={m.done ? 'f-muted line-through' : ''}>{m.text}</span></button></li>
         ))}
           <li><form onSubmit={e => { e.preventDefault(); if (step.trim()) { set({ milestones: [...(g.milestones ?? []), { id: uuidv4(), text: step.trim(), done: false }] }); setStep(''); } }}><input className="f-input !py-2 text-sm" placeholder="Add a milestone" aria-label={`Add a milestone to ${g.title}`} value={step} onChange={e => setStep(e.target.value)} /></form></li></ul>
       ) : g.type === 'amount' ? (
         <div className="mt-3 flex items-center gap-2"><p className="min-w-0 flex-1 text-xl font-bold"><Roll value={money(value, g.unit)} /> <span className="f-muted text-sm font-normal">of {money(target, g.unit)}</span></p>
           <form className="flex gap-1.5" onSubmit={e => { e.preventDefault(); const n = Number(step); if (n) { set({ current: Math.max(0, value + n) }); setStep(''); } }}><input className="f-input !w-24 !py-2 text-sm" inputMode="numeric" placeholder="Amount" aria-label={`Add to ${g.title}`} value={step} onChange={e => setStep(e.target.value)} /><button className="f-pill pl-mini px-0" aria-label="Add amount" disabled={!Number(step)}><Plus className="h-4 w-4" aria-hidden /></button></form></div>
       ) : <p className="mt-3 text-xl font-bold"><Roll value={value} /> <span className="f-muted text-sm font-normal">of {target} days{habit ? `, counted from “${habit.name}”` : '. Its habit was removed'}</span></p>}
-      <div className="mt-3 h-2 overflow-hidden rounded-full" style={{ background: `color-mix(in srgb, ${g.color} 20%, transparent)` }}><motion.div className="h-full rounded-full" style={{ background: g.color }} initial={{ width: 0 }} whileInView={{ width: `${pct * 100}%` }} viewport={{ once: true }} key={value} transition={{ duration: 1, ease: [.23, 1, .32, 1] }} /></div>
+      <div className="mt-3 h-2 overflow-hidden rounded-full" style={{ background: `color-mix(in srgb, ${tone(g.color)} 20%, transparent)` }}><motion.div className="h-full rounded-full" style={{ background: tone(g.color) }} initial={{ width: 0 }} whileInView={{ width: `${pct * 100}%` }} viewport={{ once: true }} key={value} transition={{ duration: 1, ease: [.23, 1, .32, 1] }} /></div>
       {pct >= 1 && <Confetti />}
     </motion.li>
   );

@@ -10,6 +10,7 @@ import DayEndSummaryDialog from './DayEndSummaryDialog';
 import type { Task, User, UserStats } from '@/lib/types';
 import { ModeToggle } from './ModeToggle';
 import SaveIndicator from './SaveIndicator';
+import FitbitNav from './FitbitNav';
 import WeeklyReviewDialog from './WeeklyReviewDialog';
 import { useApp } from '@/hooks/use-app';
 import Link from 'next/link';
@@ -56,6 +57,7 @@ export default function Header({ user, tasks, loaded, userStats }: HeaderProps) 
           <CalendarRange className="mr-0 md:mr-2 h-4 w-4" />
           <span className="hidden lg:inline">Weekly Review</span>
         </Button>
+        {user && <FitbitNav />}
         <ModeToggle />
         {user && <UserProfile user={user} userStats={userStats} onDayEnd={() => setSummaryOpen(true)} onWeekly={() => setWeeklyOpen(true)} />}
       </div>

@@ -382,6 +382,8 @@ export interface PlannerState {
   pagesGoal?: number;
   /** Set while the focus timer runs (ISO), so it survives a reload. */
   focusStartedAt?: string;
+  /** How the Planner looks; garden when unset. */
+  theme?: 'garden' | 'summit';
   /** What the Planner calls you. */
   callMe?: string;
   /** For sunrise and sunset, rounded to about 10 km; only set when you tap for it. */

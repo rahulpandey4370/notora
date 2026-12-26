@@ -6,19 +6,18 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { v4 as uuidv4 } from 'uuid';
-import { CalendarDays, Droplets, Flame, Leaf, ListChecks, Orbit, Redo2, Settings2, Trash2, Trophy } from 'lucide-react';
+import { CalendarDays, Droplets, Flame, Leaf, ListChecks, Mountain, Orbit, Redo2, Settings2, Trash2, Trophy } from 'lucide-react';
 import type { AppData, PlannerBook, PlannerState } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useFitLook } from '@/components/fit/Looks';
-import { FitbitChip } from '@/components/fit/FitbitChip';
-import { fitSerif, handFont } from '@/components/fit/font';
+import { fitSerif, handFont, ruggedFont } from '@/components/fit/font';
 import { ensurePlanner, goalProgressFor, monthKeyOf, setBookStatus, setWater, waterOn, weekKeyOf, PLANNER_YEAR } from '@/lib/planner';
-import { habitBook, waterTargetMl, yearGoalProgress } from '@/lib/planner-habits';
+import { habitBook, waterTargetMl, tone, yearGoalProgress } from '@/lib/planner-habits';
 import { addDays, valueOn } from '@/lib/fitness';
 import { series } from '@/lib/tracker-stats';
 import { pastOpen } from '@/lib/task-status';
 import type { Ctx } from './ctx';
-import { Card, RingBar, Title } from './bits';
+import { Card, RingBar, Title, Rugged } from './bits';
 import { Hero } from './Hero';
 import { WaterGlass } from './WaterGlass';
 import { Supplements } from './Supplements';
@@ -58,26 +57,27 @@ export function PlannerPage({ data, onDataChange, base = '' }: { data: AppData; 
     const planner = ensurePlanner(data).planner, d = { ...data, planner };
     return { data: d, planner, today, now, book: habitBook(d, today), onDataChange, save: (patch: Partial<PlannerState>) => onDataChange({ ...d, planner: { ...planner, ...patch } }) };
   }, [data, today, now, onDataChange]);
-  const { planner } = ctx;
+  const { planner } = ctx, rugged = planner.theme === 'summit';
 
   const reviewed = planner.reviews?.[weekKeyOf(today)]?.closedAt, sunday = now.getDay() === 0 && !reviewed;
   const openTab = (t: Tab) => { setTab(t); tabs.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={cn('fit-ui pl min-h-full', fitSerif.variable, handFont.variable)}>
+      <Rugged.Provider value={rugged}>
+      <div data-theme={rugged ? 'summit' : undefined} className={cn('fit-ui pl min-h-full', fitSerif.variable, handFont.variable, ruggedFont.variable)}>
         <div className="mx-auto w-full max-w-6xl space-y-4 p-3 pb-16 sm:p-6">
           <header>
-            <Hero ctx={ctx} fitbit={base ? undefined : <FitbitChip />} />
+            <Hero ctx={ctx} />
           </header>
 
           <nav ref={tabs} className="f-scroll-x flex scroll-mt-3 gap-1 overflow-x-auto" role="tablist" aria-label="Planner">
-            {TABS.map(({ id, label, icon: Icon }) => (
+            {TABS.map(({ id, label, icon }) => { const Icon = rugged && id === 'today' ? Mountain : icon; return (
               <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls="planner-panel" onClick={() => setTab(id)} className={`relative flex min-h-12 shrink-0 items-center gap-2 rounded-full px-4 font-semibold ${tab === id ? 'text-white dark:text-[#04201f]' : 'f-muted'}`}>
                 {tab === id && <motion.span layoutId="planner-tab" className="absolute inset-0 rounded-full bg-[var(--f-deep)]" transition={{ type: 'spring', stiffness: 320, damping: 28 }} />}
                 <Icon className="relative h-4 w-4" aria-hidden /><span className="relative">{label}</span>{id === 'review' && sunday && <span className="relative h-2 w-2 rounded-full bg-[var(--f-coral)]" aria-label="ready" />}
               </button>
-            ))}
+            ); })}
             <Link href={`${base}/profile#planner`} className="f-muted flex min-h-12 shrink-0 items-center gap-2 px-4 text-sm font-semibold sm:ml-auto"><Settings2 className="h-4 w-4" aria-hidden />Goals &amp; gifts</Link>
           </nav>
 
@@ -91,6 +91,7 @@ export function PlannerPage({ data, onDataChange, base = '' }: { data: AppData; 
             </motion.div>
         </div>
       </div>
+      </Rugged.Provider>
     </MotionConfig>
   );
 }
@@ -110,11 +111,11 @@ function FiveThings({ ctx, onTab }: { ctx: Ctx; onTab: (t: Tab) => void }) {
   ];
   return (
     <ul className="f-scroll-x flex gap-2 overflow-x-auto pb-1 pt-1 lg:grid lg:grid-cols-5 lg:!pr-0 lg:![mask-image:none]">
-      {five.map(({ icon: Icon, color, name, now, go }, i) => (
+      {five.map(({ icon: Icon, color: saved, name, now, go }, i) => { const color = tone(saved); return (
         <motion.li key={name} className="shrink-0" initial={{ opacity: 0, y: -50, rotate: i % 2 ? 9 : -9 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 14, delay: i * .07 }}>
           <button type="button" onClick={go} className="f-card flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ color, background: `color-mix(in srgb, ${color} 18%, transparent)` }}><Icon className="h-5 w-5" aria-hidden /></span><span className="min-w-0"><b className="block text-sm">{name}</b><span className="f-muted block truncate text-xs">{now}</span></span></button>
         </motion.li>
-      ))}
+      ); })}
     </ul>
   );
 }
@@ -168,7 +169,7 @@ function YearTab({ ctx }: { ctx: Ctx }) {
         </Card>
       </div>
       <Card label="Weekly and monthly goals">
-        <Title hint="These grow your tree.">This week and month</Title>
+        <Title hint={planner.theme === 'summit' ? 'These move you up the mountain.' : 'These grow your tree.'}>This week and month</Title>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{planner.goals.map(g => { const w = goalProgressFor(data, g, 'week', weekKeyOf(today)), m = goalProgressFor(data, g, 'month', monthKeyOf(today)); return (
           <li key={g.id} className="flex items-center gap-3 rounded-2xl bg-[var(--f-tint)] p-3"><RingBar pct={m.pct} size={58} stroke={5}><RingBar pct={w.pct} size={40} stroke={5} color="var(--f-coral)" /></RingBar><span className="min-w-0 text-xs"><b className="block truncate text-sm">{g.label}</b><span className="f-muted block">Week {w.value.toLocaleString()}{w.target != null && ` / ${w.target.toLocaleString()}`}</span><span className="f-muted block">Month {m.value.toLocaleString()}{m.target != null && ` / ${m.target.toLocaleString()}`}</span></span></li>); })}</ul>
         <p className="f-muted mt-3 text-sm">{PLANNER_YEAR} so far: {gym} gym {gym === 1 ? 'day' : 'days'}, {journal} journal {journal === 1 ? 'entry' : 'entries'}, {read} {read === 1 ? 'book' : 'books'}.</p>

@@ -1,6 +1,6 @@
 process.env.TZ = 'Asia/Kolkata';
 import assert from 'node:assert/strict';
-import { greeting, moonOn, moonPath, motivate, skyAt, sunTimes, TYPICAL_SUN } from './sky';
+import { greeting, moonOn, moonPath, motivate, skyAt, sunTimes, TYPICAL_SUN, drive } from './sky';
 
 const near = (a: number, h: number, m: number, slack = 5) => assert.ok(Math.abs(a * 60 - (h * 60 + m)) <= slack, `${(a * 60).toFixed(0)} min vs ${h}:${m}`);
 // Equinox at the equator on the zone's own meridian: about 6 and 18, whatever the formula's details.
@@ -27,9 +27,10 @@ assert.deepEqual([2, 6.3, 12, 18, 22].map(h => parts(h).part), ['night', 'dawn',
 assert.equal(parts(0).night, 1); assert.equal(parts(12).night, 0); assert.equal(parts(23.99).night, 1);
 assert.ok(parts(22).dark && !parts(12).dark && parts(18.3).dark);
 for (let h = 0; h < 24; h += .1) assert.ok(parts(h).colors.every(c => /^#[0-9a-f]{6}$/.test(c)), `colours at ${h}`);
+for (let h = 0; h < 24; h += .1) assert.ok(skyAt(h, TYPICAL_SUN, true).dark, `Summit sky takes white text at ${h}`);
 
 for (const part of ['night', 'dawn', 'day', 'dusk'] as const) for (const hour of [2, 22]) for (const pct of [0, .3, .6, 1]) for (const kept of [true, false]) for (let day = 0; day < 6; day++)
-  assert.ok(motivate(part, { hour, pct, kept, streak: 0, habitsLeft: 0, late: 0, day }), 'always has a line');
+  for (const say of [motivate, drive]) assert.ok(say(part, { hour, pct, kept, streak: 0, habitsLeft: 0, late: 0, day }), 'always has a line');
 assert.match(motivate('dusk', { hour: 18, pct: .2, kept: false, streak: 3, habitsLeft: 1, late: 0, day: 0 }), /^1 habit left/);
 assert.equal(greeting(2), 'Still up'); assert.equal(greeting(17), 'Good evening');
 console.log('sky: ok');

@@ -5,7 +5,7 @@ import { Check, Flame, Moon, Plus, X } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import type { HabitSource } from '@/lib/types';
 import { addDays } from '@/lib/fitness';
-import { COLORS, DAYS_PER_PASS, HABIT_UNIT, HABIT_XP, MAX_PASSES, coverDay, habitsOf, toggleHabit, type HabitView } from '@/lib/planner-habits';
+import { COLORS, DAYS_PER_PASS, HABIT_UNIT, HABIT_XP, MAX_PASSES, coverDay, habitsOf, toggleHabit, tone, type HabitView } from '@/lib/planner-habits';
 import type { Ctx } from './ctx';
 import { Card, Flower, RingBar, Roll, Title, WAVE } from './bits';
 
@@ -16,7 +16,7 @@ const SOURCES: { id: HabitSource; label: string }[] = [
 const n = (v: number) => (Math.round(v * 10) / 10).toLocaleString();
 
 function Tile({ view, onTick, onRemove, editing }: { view: HabitView; onTick: () => void; onRemove: () => void; editing: boolean }) {
-  const { habit, doneToday, value, target, streak } = view;
+  const { doneToday, value, target, streak } = view, habit = { ...view.habit, color: tone(view.habit.color) };
   const [xp, setXp] = useState(0);
   const manual = habit.source === 'manual', p = doneToday ? 1 : Math.min(.96, target ? value / target : 0);
   const status = doneToday ? 'Done' : target > 1 || habit.source === 'supplements' ? `${n(value)} / ${n(target)} ${HABIT_UNIT[habit.source] ?? ''}` : 'Not yet';

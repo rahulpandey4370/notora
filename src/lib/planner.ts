@@ -122,6 +122,9 @@ export function giftStatus(data: AppData, gift: PlannerGift): GiftStatus {
 }
 export const unclaimedGifts = (data: AppData) => (data.planner?.gifts ?? []).filter(g => giftStatus(data, g) === 'earned');
 
+/** The Summit theme's names for the same progress. */
+export const climbStage = (pct: number) => (pct >= 1 ? 'summit' : pct >= .75 ? 'high camp' : pct >= .5 ? 'camp two' : pct >= .25 ? 'camp one' : 'base camp');
+
 /** Tree grows with mean week+month goal progress (capped at 100% each). */
 export type TreeStage = 'seed' | 'sprout' | 'sapling' | 'tree' | 'blooming';
 export function treeStage(pct: number): TreeStage {

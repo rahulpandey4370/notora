@@ -5,7 +5,7 @@ import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import type { PlannerSupplement, SupplementSlot } from '@/lib/types';
 import { addDays } from '@/lib/fitness';
-import { COLORS, SLOTS, dueSupplements, habitsOf, takenOn, toggleDose } from '@/lib/planner-habits';
+import { COLORS, SLOTS, dueSupplements, habitsOf, takenOn, toggleDose, tone } from '@/lib/planner-habits';
 import type { Ctx } from './ctx';
 import { Card, Confetti, Title } from './bits';
 
@@ -51,10 +51,10 @@ export function Supplements({ ctx }: { ctx: Ctx }) {
 
       <LayoutGroup id="supplements">
         {due.length > 0 && (
-          <div className="relative mt-4 grid grid-cols-4 gap-1.5 rounded-2xl border border-[var(--f-line)] bg-[var(--f-tint)] p-1.5" role="img" aria-label={`Today's tray: ${taken.length} of ${due.length} doses in`}>
+          <div className="pl-tray relative mt-4 grid grid-cols-4 gap-1.5 rounded-2xl border border-[var(--f-line)] bg-[var(--f-tint)] p-1.5" role="img" aria-label={`Today's tray: ${taken.length} of ${due.length} doses in`}>
             {SLOTS.map(slot => (
               <div key={slot.id} className="flex min-h-[86px] flex-col items-center justify-end gap-1 rounded-xl bg-[var(--f-card)] px-1 pb-1.5 shadow-[inset_0_2px_6px_rgb(0_0_0/.07)]">
-                {taken.filter(s => s.slot === slot.id).map(s => <Capsule key={s.id} id={s.id} color={s.color} />)}
+                {taken.filter(s => s.slot === slot.id).map(s => <Capsule key={s.id} id={s.id} color={tone(s.color)} />)}
                 <span className="f-muted text-[11px] font-semibold">{slot.label}</span>
               </div>
             ))}
@@ -71,7 +71,7 @@ export function Supplements({ ctx }: { ctx: Ctx }) {
               <li key={s.id}>
                 <button type="button" aria-pressed={on} onClick={() => toggle(s)} className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-2 text-left transition-colors hover:bg-[var(--f-tint)]">
                   <span className="flex h-7 w-11 items-center justify-center">
-                    {on ? <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }} className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ background: s.color }}><Check className="h-4 w-4" strokeWidth={3} aria-hidden /></motion.span> : <Capsule id={s.id} color={s.color} />}
+                    {on ? <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }} className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ background: tone(s.color) }}><Check className="h-4 w-4" strokeWidth={3} aria-hidden /></motion.span> : <Capsule id={s.id} color={tone(s.color)} />}
                   </span>
                   <span className={`min-w-0 flex-1 truncate font-semibold ${on ? 'f-muted line-through' : ''}`}>{s.name}{s.dose && <span className="f-muted ml-2 text-sm font-normal">{s.dose}</span>}</span>
                   <span className="f-muted text-xs">{SLOTS.find(x => x.id === s.slot)!.label}</span>
@@ -96,7 +96,7 @@ export function Supplements({ ctx }: { ctx: Ctx }) {
         <div className="mt-4 border-t border-[var(--f-line)] pt-3">
           {mine.map(s => (
             <div key={s.id} className="flex items-center gap-2 py-1 text-sm">
-              <span className="h-3 w-3 rounded-full" style={{ background: s.color }} aria-hidden /><span className="min-w-0 flex-1 truncate">{s.name}</span>
+              <span className="h-3 w-3 rounded-full" style={{ background: tone(s.color) }} aria-hidden /><span className="min-w-0 flex-1 truncate">{s.name}</span>
               <label className="f-muted flex items-center gap-1 text-xs">Left<input className="f-input !w-20 !py-1 text-sm" inputMode="numeric" defaultValue={s.stock ?? ''} placeholder="—" aria-label={`${s.name}: doses left`}
                 onBlur={e => { const n = e.target.value.trim() === '' ? undefined : Math.max(0, Math.round(Number(e.target.value))); if (!Number.isNaN(n) && n !== s.stock) save({ supplements: planner.supplements!.map(x => (x.id === s.id ? { ...x, stock: n } : x)) }); }} /></label>
               <button type="button" className="f-icon-btn pl-mini" aria-label={`Remove ${s.name}`} onClick={() => save({ supplements: planner.supplements!.map(x => (x.id === s.id ? { ...x, removedOn: today } : x)) })}><Trash2 className="h-4 w-4" aria-hidden /></button>

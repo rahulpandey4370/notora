@@ -59,7 +59,7 @@ export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataC
 
   return (
     <div id="planner" className="space-y-6 scroll-mt-24">
-      <p className="f-muted text-sm">Goals and gifts for the Planner. A gift drops from your tree when its goal is hit in that week or month.</p>
+      <p className="f-muted text-sm">Goals and gifts for the Planner. A gift drops into the scene when its goal is hit in that week or month.</p>
 
       <div>
         <h3 className="flex items-center gap-2 font-semibold"><Target className="h-4 w-4" aria-hidden />Goals</h3>

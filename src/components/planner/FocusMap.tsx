@@ -5,7 +5,7 @@ import { ArrowLeft, CornerDownRight, Maximize2, Minus, Plus, Trash2 } from 'luci
 import { v4 as uuidv4 } from 'uuid';
 import type { MapNode, PlannerFocusMap } from '@/lib/types';
 import { PLANNER_YEAR } from '@/lib/planner';
-import { COLORS } from '@/lib/planner-habits';
+import { COLORS, tone } from '@/lib/planner-habits';
 import type { Ctx } from './ctx';
 import { Card, SavedText, Title } from './bits';
 
@@ -108,14 +108,14 @@ export function FocusMap({ ctx }: { ctx: Ctx }) {
   const at = (k: number) => { const a = (k / map.areas.length) * Math.PI * 2 - Math.PI / 2; return { x: 50 + Math.cos(a) * 36, y: 50 + Math.sin(a) * 36 }; };
   return (
     <Card label="Focus map" className="mx-auto max-w-5xl overflow-hidden">
-        {area ? <motion.div key={area.id} initial={{ opacity: 0, scale: .6 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .3, ease: [.23, 1, .32, 1] }}><MindMap area={area} color={COLORS[i % COLORS.length]} onChange={n => set({ areas: map.areas.map(a => (a.id === n.id ? n : a)) })} onBack={() => setOpen(null)} /></motion.div>
+        {area ? <motion.div key={area.id} initial={{ opacity: 0, scale: .6 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .3, ease: [.23, 1, .32, 1] }}><MindMap area={area} color={tone(COLORS[i % COLORS.length])} onChange={n => set({ areas: map.areas.map(a => (a.id === n.id ? n : a)) })} onBack={() => setOpen(null)} /></motion.div>
           : <motion.div key="orbit" initial={{ opacity: 0, scale: 1.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .3, ease: [.23, 1, .32, 1] }}>
             <Title hint="One centre, five areas. Open one to build its map." right={<button type="button" className="f-pill px-3 text-sm" aria-pressed={naming} onClick={() => setNaming(n => !n)}>{naming ? 'Done' : 'Rename'}</button>}>Focus map</Title>
             {naming ? <div className="mx-auto mt-5 grid max-w-md gap-2"><label className="f-muted text-xs font-semibold">Centre<SavedText className="f-input mt-1" value={map.title} onSave={t => t.trim() && set({ title: t.trim() })} /></label>{map.areas.map((a, k) => <label key={a.id} className="f-muted text-xs font-semibold">Area {k + 1}<SavedText className="f-input mt-1" value={a.text} onSave={t => t.trim() && set({ areas: map.areas.map(x => (x.id === a.id ? { ...x, text: t.trim() } : x)) })} /></label>)}</div>
               : <div className="relative mx-auto mt-2 aspect-square w-full max-w-[600px]">
-                <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden><circle cx="50" cy="50" r="36" fill="none" stroke="var(--f-line)" strokeWidth=".3" />{map.areas.map((a, k) => { const p = at(k); return <path key={a.id} className="pl-dash" d={`M50 50 L${p.x} ${p.y}`} stroke={COLORS[k % COLORS.length]} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" />; })}</svg>
+                <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden><circle cx="50" cy="50" r="36" fill="none" stroke="var(--f-line)" strokeWidth=".3" />{map.areas.map((a, k) => { const p = at(k); return <path key={a.id} className="pl-dash" d={`M50 50 L${p.x} ${p.y}`} stroke={tone(COLORS[k % COLORS.length])} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" />; })}</svg>
                 <motion.div className="absolute left-[34%] top-[34%] flex h-[32%] w-[32%] items-center justify-center rounded-full bg-[var(--f-card)] p-3 text-center" style={{ boxShadow: '0 0 0 6px var(--f-soft), 0 0 70px color-mix(in srgb, var(--f-accent) 55%, transparent)' }} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 130, damping: 12 }}><span className="fit-display text-xl font-semibold sm:text-3xl">{map.title}</span></motion.div>
-                {map.areas.map((a, k) => { const p = at(k), n = count(a), c = COLORS[k % COLORS.length]; return (
+                {map.areas.map((a, k) => { const p = at(k), n = count(a), c = tone(COLORS[k % COLORS.length]); return (
                   <div key={a.id} className="absolute h-[23%] w-[23%] -translate-x-1/2 -translate-y-1/2" style={{ left: `${p.x}%`, top: `${p.y}%` }}><div className="pl-float h-full w-full" style={{ '--t': `${5 + k * .7}s`, '--d': `${-k * 1.3}s` } as React.CSSProperties}>
                     <motion.button type="button" initial={{ scale: 0 }} animate={{ scale: 1 }} whileHover={{ scale: 1.08 }} whileTap={{ scale: .94 }} transition={{ type: 'spring', stiffness: 170, damping: 13, delay: .12 + k * .07 }} onClick={() => setOpen(a.id)} className="relative flex h-full w-full flex-col items-center justify-center rounded-full border-[3px] px-1 text-center" style={{ borderColor: c, background: `color-mix(in srgb, ${c} 14%, var(--f-card))` }}>
                       <b className="text-xs leading-tight sm:text-base">{a.text}</b><span className="f-muted text-[11px] sm:text-xs">{n ? `${n} ${n === 1 ? 'branch' : 'branches'}` : 'Open to start'}</span>

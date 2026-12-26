@@ -17,7 +17,7 @@ export function YearGrid({ ctx }: { ctx: Ctx }) {
   const bloom = cells.filter(c => c.level > 0).length;
   return (
     <Card label="Consistency">
-      <Title hint={`${bloom} ${bloom === 1 ? 'day' : 'days'} with something in bloom`} right={<div className="flex gap-1">{([['recent', '31 weeks'], ['year', String(PLANNER_YEAR)]] as const).map(([k, l]) => <button key={k} type="button" className="f-pill px-3 text-xs" data-on={span === k} aria-pressed={span === k} onClick={() => setSpan(k)}>{l}</button>)}</div>}>Consistency</Title>
+      <Title hint={`${bloom} ${bloom === 1 ? 'day' : 'days'} with something done`} right={<div className="flex gap-1">{([['recent', '31 weeks'], ['year', String(PLANNER_YEAR)]] as const).map(([k, l]) => <button key={k} type="button" className="f-pill px-3 text-xs" data-on={span === k} aria-pressed={span === k} onClick={() => setSpan(k)}>{l}</button>)}</div>}>Consistency</Title>
       <div ref={scroller} className="mt-4 overflow-x-auto pb-1"><div className="flex w-full min-w-[620px] gap-[3px]" role="img" aria-label={`${bloom} active days`}>
         {Array.from({ length: weeks }, (_, w) => { const first = cells[w * 7].d, newMonth = cells.slice(w * 7, w * 7 + 7).find(c => c.d.endsWith('-01')); return (
           <motion.div key={first} className="min-w-0 flex-1" initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: w * .012 }}>

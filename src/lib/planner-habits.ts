@@ -10,6 +10,8 @@ export const HABIT_XP = 10;
 export const MAX_PASSES = 3;
 export const DAYS_PER_PASS = 7;
 export const COLORS = ['#3b9ed8', '#4caf7d', '#e0905a', '#9b7fe0', '#e07a98', '#d8a93a', '#3fb3a8', '#7c93c9'];
+/** A saved colour as drawn: a theme can restyle it (--tone-0 to 7 in planner.css) without touching what's saved. */
+export const tone = (c: string) => (COLORS.includes(c) ? `var(--tone-${COLORS.indexOf(c)}, ${c})` : c);
 export const SLOTS: { id: SupplementSlot; label: string }[] = [
   { id: 'morning', label: 'Morning' }, { id: 'midday', label: 'Midday' }, { id: 'evening', label: 'Evening' }, { id: 'night', label: 'Night' },
 ];

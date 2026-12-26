@@ -2,14 +2,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Minus, Plus } from 'lucide-react';
-import { Card, Confetti, Roll, Title, WAVE } from './bits';
+import { Card, Confetti, Roll, Title, WAVE, useRugged } from './bits';
 
 const TOP = 46, BOTTOM = 206, SPAN = BOTTOM - TOP;
 const litres = (ml: number) => `${(ml / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} L`;
 
 /** Water as a glass you fill: pour a glass, take one back, or drag the water line. Full glass = the day's target. */
 export function WaterGlass({ today, target, glassMl, onSet, onGlass }: { today: number; target: number; glassMl: number; onSet: (ml: number) => void; onGlass: (ml: number) => void }) {
-  const svg = useRef<SVGSVGElement>(null);
+  const svg = useRef<SVGSVGElement>(null), rugged = useRugged();
+  const body = rugged ? 'M66 22 V33 Q38 38 38 64 V194 Q38 208 52 208 H148 Q162 208 162 194 V64 Q162 38 134 33 V22' : 'M34 28 L46 198 Q47 208 57 208 H143 Q153 208 154 198 L166 28';
+  const rim = rugged ? '#8896a2' : 'color-mix(in srgb, #7cb6dc 60%, var(--f-card))';
   const [pour, setPour] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
   const [size, setSize] = useState(glassMl);
@@ -44,8 +46,8 @@ export function WaterGlass({ today, target, glassMl, onSet, onGlass }: { today: 
       <div className="relative mx-auto mt-2 w-full max-w-[250px]">
         <svg ref={svg} viewBox="0 0 200 230" className="w-full overflow-visible">
           <defs>
-            <clipPath id="pl-glass"><path d="M34 28 H166 L154 198 Q153 208 143 208 H57 Q47 208 46 198Z" /></clipPath>
-            <linearGradient id="pl-water" x1="0" x2="0" y1="0" y2="1" gradientUnits="userSpaceOnUse" gradientTransform="scale(1 170)"><stop stopColor="#74bdec" /><stop offset="1" stopColor="#2f7fc0" /></linearGradient>
+            <clipPath id="pl-glass"><path d={`${body}Z`} /></clipPath>
+            <linearGradient id="pl-water" x1="0" x2="0" y1="0" y2="1" gradientUnits="userSpaceOnUse" gradientTransform="scale(1 170)"><stop stopColor={rugged ? '#4d9ccb' : '#74bdec'} /><stop offset="1" stopColor={rugged ? '#12436a' : '#2f7fc0'} /></linearGradient>
           </defs>
           <ellipse cx="100" cy="212" rx="64" ry="7" fill="var(--f-ink)" opacity=".09" />
           <g clipPath="url(#pl-glass)">
@@ -58,10 +60,11 @@ export function WaterGlass({ today, target, glassMl, onSet, onGlass }: { today: 
             </motion.g>
             {shown > 0 && [70, 88, 108, 126, 140].map((x, i) => <circle key={x} className="pl-bubble" cx={x} cy="202" r={1.6 + (i % 3)} fill="#fff" style={{ '--t': `${3 + i * .7}s`, '--d': `${-i * 1.1}s`, opacity: 0 } as React.CSSProperties} />)}
           </g>
-          <path d="M34 28 L46 198 Q47 208 57 208 H143 Q153 208 154 198 L166 28" fill="rgb(255 255 255 / .06)" stroke="color-mix(in srgb, #7cb6dc 60%, var(--f-card))" strokeWidth="4" strokeLinejoin="round" />
-          <ellipse cx="100" cy="28" rx="66" ry="7" fill="none" stroke="color-mix(in srgb, #7cb6dc 60%, var(--f-card))" strokeWidth="4" />
+          <path d={body} fill="rgb(255 255 255 / .06)" stroke={rim} strokeWidth={rugged ? 7 : 4} strokeLinejoin="round" />
+          {rugged ? <><ellipse cx="100" cy="22" rx="34" ry="5" fill="none" stroke={rim} strokeWidth="6" /><path d="M35 190 H165 M35 74 H165" stroke="#66737e" strokeWidth="7" />{[46, 154].flatMap(x => [74, 190].map(b => <circle key={`${x}-${b}`} cx={x} cy={b} r="2" fill="#c5d0d8" />))}</>
+            : <ellipse cx="100" cy="28" rx="66" ry="7" fill="none" stroke={rim} strokeWidth="4" />}
           <path d="M48 44 L56 180" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".45" />
-          {[.25, .5, .75, 1].map(f => <path key={f} d={`M${150 + f * 7} ${BOTTOM - SPAN * f} h-${f % .5 ? 9 : 15}`} stroke="color-mix(in srgb, #7cb6dc 70%, white)" strokeWidth="2.6" strokeLinecap="round" />)}
+          {[.25, .5, .75, 1].map(f => <path key={f} d={`M${rugged ? 157 : 150 + f * 7} ${BOTTOM - SPAN * f} h-${f % .5 ? 9 : 15}`} stroke="color-mix(in srgb, #7cb6dc 70%, white)" strokeWidth="2.6" strokeLinecap="round" />)}
 
           <AnimatePresence>
             {pour > 0 && (

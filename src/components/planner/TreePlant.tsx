@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { PlannerGift } from '@/lib/types';
-import { treeStage } from '@/lib/planner';
+import { climbStage, treeStage } from '@/lib/planner';
 import { moonOn, moonPath, skyAt, type SunTimes } from '@/lib/sky';
-import { Confetti } from './bits';
+import { Confetti, useRugged } from './bits';
+import { Summit } from './Summit';
 
 type Branch = { angle: number; len: number; w: number; depth: number; kids: Branch[]; leaves: { x: number; y: number; r: number; s: number; c: number }[]; t: number };
 const DEPTH = 6;
@@ -67,7 +68,7 @@ const spot = (i: number, n: number) => ({ x: ((i * 73) % 97) / 97 * n, d: ((i * 
  * season, and every new thing done today (`pulse`) shakes a few leaves loose. An earned gift drops to the grass.
  */
 export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { sun: SunTimes; pct: number; pulse: number; gifts: PlannerGift[]; now: Date; onClaim: (g: PlannerGift) => void; children: ReactNode }) {
-  const tree = useMemo(plant, []);
+  const tree = useMemo(plant, []), rugged = useRugged();
   const ref = useRef<HTMLDivElement>(null);
   const [burst, setBurst] = useState(0);
   const [opening, setOpening] = useState<string | null>(null);
@@ -81,7 +82,7 @@ export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { 
   }, []);
 
   const hour = now.getHours() + now.getMinutes() / 60;
-  const sky = skyAt(hour, sun), night = sky.night > .5, season = SEASONS[seasonOf(now.getMonth())];
+  const sky = skyAt(hour, sun, rugged), night = sky.night > .5, season = SEASONS[seasonOf(now.getMonth())];
   const full = Math.min(1, pct), blooming = full >= .7;
   const grown = 1.3 + full * (DEPTH - .3); // a sapling even at 0, every twig out at 1
   // The sun climbs from behind the hills at sunrise and sinks behind them at sunset; the moon takes the hours between.
@@ -89,14 +90,14 @@ export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { 
   const at = (t: number) => ({ x: 385 + t * 385, y: 262 - Math.sin(Math.max(-.12, Math.min(1.12, t)) * Math.PI) * 196 });
   const sunAt = at(day), moonAt = at(dark), sunUp = day > -.12 && day < 1.12, moonUp = dark > .02 && dark < .98 && (day < 0 || day > 1);
   const low = Math.max(0, 1 - Math.sin(Math.max(0, Math.min(1, day)) * Math.PI) * 2.2); // 1 at the horizon, 0 once it is well up
-  const moon = moonOn(now), dim = (1 - .58 * Math.max(sky.night, sky.dark ? .6 : 0)).toFixed(2);
-  const gift = gifts[0];
+  const moon = moonOn(now), dim = (1 - .58 * Math.max(sky.night, sky.dark && !rugged ? .6 : 0)).toFixed(2);
+  const gift = gifts[0], stage = rugged ? climbStage(full) : treeStage(full), box = rugged ? ['#8a5a2b', '#a87139', '#2b2f33'] : ['#e8604f', '#f27a69', '#ffe3a8'];
 
   const claim = () => { if (!gift || opening) return; setOpening(gift.id); timer.current = setTimeout(() => { onClaim(gift); setOpening(null); }, 1300); };
 
   return (
     <div ref={ref} className="pl-scene" style={{ background: `linear-gradient(${sky.colors.join(',')})` }}>
-      <svg viewBox="0 0 800 360" preserveAspectRatio="xMaxYMax slice" className="absolute inset-x-0 bottom-0 -z-10 h-[52%] w-full overflow-visible sm:h-full" aria-hidden>
+      <svg viewBox="0 0 800 360" preserveAspectRatio="xMaxYMax slice" className={`absolute inset-x-0 bottom-0 -z-10 w-full overflow-visible sm:h-full ${rugged ? 'h-[42%]' : 'h-[52%]'}`} aria-hidden>
         <defs>
           <linearGradient id="pl-bark" x1="0" x2="1"><stop stopColor="#6d4a30" /><stop offset=".55" stopColor="#93694a" /><stop offset="1" stopColor="#7a5439" /></linearGradient>
           <radialGradient id="pl-glow"><stop stopColor={low > .4 ? '#ffd9a0' : '#fff3c4'} stopOpacity=".9" /><stop offset="1" stopColor="#ffc27a" stopOpacity="0" /></radialGradient>
@@ -112,7 +113,7 @@ export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { 
         <g clipPath="url(#pl-above)">
           {sunUp && <g transform={`translate(${sunAt.x.toFixed(1)} ${sunAt.y.toFixed(1)})`}>
             <circle r="92" fill="url(#pl-glow)" />
-            <g className="pl-rays" stroke={low > .4 ? '#ffd08a' : '#fff1b8'} strokeWidth="2.6" strokeLinecap="round" opacity=".75">{Array.from({ length: 12 }, (_, i) => <path key={i} d={`M0 ${i % 2 ? -34 : -32} V${i % 2 ? -41 : -48}`} transform={`rotate(${i * 30})`} />)}</g>
+            {!rugged && <g className="pl-rays" stroke={low > .4 ? '#ffd08a' : '#fff1b8'} strokeWidth="2.6" strokeLinecap="round" opacity=".75">{Array.from({ length: 12 }, (_, i) => <path key={i} d={`M0 ${i % 2 ? -34 : -32} V${i % 2 ? -41 : -48}`} transform={`rotate(${i * 30})`} />)}</g>}
             <circle r="24" fill="url(#pl-sun)" />
           </g>}
           {moonUp && <g transform={`translate(${moonAt.x.toFixed(1)} ${moonAt.y.toFixed(1)})`}>
@@ -122,10 +123,11 @@ export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { 
         </g>
         {low > 0 && sunUp && [0, 1, 2, 3].map(i => <g key={i} className="pl-bird" style={vars({ '--t': `${26 + i * 3}s`, '--d': `${-i * 1.7 - 9}s` })}><path d={`M${i * 17} ${104 + (i % 2) * 11} q4 -6 8 0 q4 -6 8 0`} fill="none" stroke={sky.dark ? '#2b2745' : '#4d5a78'} strokeWidth="1.8" strokeLinecap="round" /></g>)}
         {!night && [0, 1, 2].map(i => (
-          <g key={i} className="pl-cloud" style={vars({ '--t': `${70 + i * 26}s`, '--d': `${-20 - i * 34}s` })} fill="#fff" opacity={.75 - i * .15}>
+          <g key={i} className="pl-cloud" style={vars({ '--t': `${70 + i * 26}s`, '--d': `${-20 - i * 34}s` })} fill={rugged ? '#b4c0c9' : '#fff'} opacity={(.75 - i * .15) * (rugged ? .45 : 1)}>
             <g transform={`translate(0 ${44 + i * 36}) scale(${1 - i * .2})`}><ellipse cx="50" cy="20" rx="50" ry="14" /><circle cx="38" cy="12" r="17" /><circle cx="62" cy="9" r="21" /></g>
           </g>
         ))}
+        {rugged ? <Summit full={full} pulse={pulse} burst={burst} night={night} dim={dim} crates={gifts.length} snowing={season === SEASONS.winter} /> : <>
         <path d="M0 292 C140 246 260 282 390 262 C540 240 660 262 800 236 V360 H0Z" fill={season.ground[1]} opacity=".55" style={{ filter: `brightness(${dim})` }} />
         <path d="M0 322 C170 290 330 326 480 306 C620 288 720 312 800 298 V360 H0Z" fill={season.ground[0]} style={{ filter: `brightness(${dim})` }} />
 
@@ -157,14 +159,15 @@ export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { 
             )}
           </AnimatePresence>
         </g>
+        </>}
       </svg>
 
       {/* Keeps the words readable over every sky. */}
       <div className="absolute inset-0 -z-10" style={{ background: `linear-gradient(100deg, ${sky.dark ? 'rgb(14 18 48 / .55)' : 'rgb(255 255 255 / .42)'}, transparent 58%)` }} aria-hidden />
       {children}
 
-      <p className="absolute bottom-3 right-4 inline-block rounded-full bg-black/35 px-3 py-1 text-xs font-semibold text-white first-letter:uppercase backdrop-blur" role="img" aria-label={`Your tree is a ${treeStage(full)}: ${Math.round(full * 100)}% of this week and month's goals`}>
-        {treeStage(full)} · {Math.round(full * 100)}% of week &amp; month goals
+      <p className="absolute bottom-3 right-4 inline-block rounded-full bg-black/35 px-3 py-1 text-xs font-semibold text-white first-letter:uppercase backdrop-blur" role="img" aria-label={`${rugged ? 'You are at' : 'Your tree is a'} ${stage}: ${Math.round(full * 100)}% of this week and month's goals`}>
+        {stage} · {Math.round(full * 100)}% of week &amp; month goals
       </p>
 
       <div aria-live="polite">
@@ -174,9 +177,9 @@ export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { 
               initial={{ y: -240, rotate: -14, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} exit={{ opacity: 0, scale: .7, y: 20 }} transition={{ type: 'spring', stiffness: 130, damping: 10, delay: .8 }}>
               <span className="relative h-14 w-14 shrink-0" aria-hidden>
                 <svg viewBox="0 0 56 56" className="h-full w-full overflow-visible">
-                  <rect x="8" y="24" width="40" height="28" rx="5" fill="#e8604f" /><path d="M28 24 V52" stroke="#ffe3a8" strokeWidth="7" />
+                  <rect x="8" y="24" width="40" height="28" rx={rugged ? 2 : 5} fill={box[0]} /><path d="M28 24 V52" stroke={box[2]} strokeWidth="7" />
                   <motion.g animate={opening ? { y: -26, rotate: -28, opacity: 0 } : { y: 0, rotate: 0 }} transition={{ duration: .6 }}>
-                    <rect x="4" y="15" width="48" height="12" rx="4" fill="#f27a69" /><path d="M28 15 V27" stroke="#ffe3a8" strokeWidth="7" /><path d="M28 15 C18 2 8 10 28 15 C38 2 48 10 28 15Z" fill="#ffe3a8" />
+                    <rect x="4" y="15" width="48" height="12" rx={rugged ? 2 : 4} fill={box[1]} /><path d="M28 15 V27" stroke={box[2]} strokeWidth="7" />{!rugged && <path d="M28 15 C18 2 8 10 28 15 C38 2 48 10 28 15Z" fill="#ffe3a8" />}
                   </motion.g>
                 </svg>
                 {opening && <Confetti />}

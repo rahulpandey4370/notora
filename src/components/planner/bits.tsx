@@ -1,11 +1,15 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
+/** True in the Summit theme. */
+export const Rugged = createContext(false);
+export const useRugged = () => useContext(Rugged);
+
 /** A card that settles in from a slight tilt, and pauses its own loops while off screen (see planner.css). */
 export function Card({ children, className, label, id }: { children: ReactNode; className?: string; label: string; id?: string }) {
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<HTMLElement>(null), rugged = useRugged();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -15,8 +19,8 @@ export function Card({ children, className, label, id }: { children: ReactNode; 
   }, []);
   return (
     <motion.section ref={ref} id={id} aria-label={label} className={cn('f-card pl-card p-4 sm:p-5', className)}
-      initial={{ opacity: 0, y: 26, rotate: -1.2, scale: .985 }} whileInView={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
-      viewport={{ once: true, margin: '-30px' }} transition={{ type: 'spring', stiffness: 110, damping: 17 }}>
+      initial={rugged ? { opacity: 0, y: 34, rotate: 0, scale: 1 } : { opacity: 0, y: 26, rotate: -1.2, scale: .985 }} whileInView={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
+      viewport={{ once: true, margin: '-30px' }} transition={rugged ? { type: 'spring', stiffness: 260, damping: 26 } : { type: 'spring', stiffness: 110, damping: 17 }}>
       {children}
     </motion.section>
   );
@@ -83,6 +87,7 @@ export const WAVE = 'M0 0 C25 -7 75 -7 100 0 S175 7 200 0 S275 -7 300 0 S375 7 4
 /** A flower that opens as `bloom` goes 0 to 1: a closed bud, then petals unfolding one by one. */
 export function Flower({ bloom, color, className }: { bloom: number; color: string; className?: string }) {
   const open = bloom >= 1;
+  if (useRugged()) return <Torch lit={bloom} className={className} />;
   return (
     <svg viewBox="0 0 60 90" className={className} aria-hidden>
       <g className="pl-sway" style={{ transformOrigin: '30px 88px' }}>
@@ -103,15 +108,30 @@ export function Flower({ bloom, color, className }: { bloom: number; color: stri
   );
 }
 
+/** The Summit theme's flower: a coal in an iron brazier that burns up to a full flame as `lit` goes 0 to 1. */
+function Torch({ lit, className }: { lit: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 60 90" className={className} aria-hidden>
+      <motion.g initial={false} animate={{ scale: lit >= 1 ? 1.15 : .3 + lit * .6 }} transition={{ type: 'spring', stiffness: 190, damping: 11 }} style={{ originX: .5, originY: 1 }}>
+        <path className="pl-flame" d="M30 60 C8 53 14 34 22 24 C24 34 29 30 29 8 C44 22 52 48 30 60Z" fill="#f0641e" /><path className="pl-flame" d="M30 60 C17 55 20 44 26 37 C28 43 32 40 33 28 C42 38 43 54 30 60Z" fill="#ffc04a" style={{ '--t': '.55s' } as React.CSSProperties} />
+      </motion.g>
+      {lit >= 1 && [0, 1, 2, 3].map(i => <circle key={i} className="pl-ember" cx="30" cy="34" r="1.6" fill="#ff9a3c" style={{ '--t': `${1.8 + i * .4}s`, '--d': `${-i * .6}s`, '--x': `${(i % 2 ? 1 : -1) * (6 + i * 4)}px` } as React.CSSProperties} />)}
+      <path d="M12 56 H48 L42 70 H18Z" fill="#39434c" /><path d="M10 54 H50 V59 H10Z" fill="#5a6772" /><path d="M27 70 H33 V86 H27Z M18 86 H42 V90 H18Z" fill="#39434c" />
+    </svg>
+  );
+}
+
 /** Paper pieces thrown up and out from the middle of the nearest positioned parent. */
 export function Confetti({ colors = ['#f6cf5a', '#e07a98', '#4caf7d', '#3b9ed8', '#9b7fe0'], count = 26 }: { colors?: string[]; count?: number }) {
+  const rugged = useRugged();
+  if (rugged) colors = ['#ffc04a', '#ff8a2a', '#f0641e', '#fff0cf']; // sparks off steel
   return (
     <span className="pointer-events-none absolute left-1/2 top-1/2 z-20" aria-hidden>
       {Array.from({ length: count }, (_, i) => {
         const a = (i / count) * Math.PI * 2, d = 70 + ((i * 37) % 70);
-        return <motion.i key={i} className="absolute block h-2.5 w-1.5 rounded-[1px]" style={{ background: colors[i % colors.length] }}
-          initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }} animate={{ x: Math.cos(a) * d, y: [0, Math.sin(a) * d - 50, Math.sin(a) * d + 60], opacity: [1, 1, 0], rotate: 200 + i * 40 }}
-          transition={{ duration: 1.15, ease: 'easeOut' }} />;
+        return <motion.i key={i} className={`absolute block rounded-[1px] ${rugged ? 'h-0.5 w-4' : 'h-2.5 w-1.5'}`} style={{ background: colors[i % colors.length] }}
+          initial={{ x: 0, y: 0, opacity: 1, rotate: rugged ? (a * 180) / Math.PI : 0 }} animate={{ x: Math.cos(a) * d, y: [0, Math.sin(a) * d - 50, Math.sin(a) * d + 60], opacity: [1, 1, 0], rotate: rugged ? (a * 180) / Math.PI : 200 + i * 40 }}
+          transition={{ duration: rugged ? .75 : 1.15, ease: 'easeOut' }} />;
       })}
     </span>
   );

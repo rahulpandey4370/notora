@@ -1,7 +1,7 @@
 // Run: npx tsx src/lib/planner.check.ts — Planner periods, metrics, gifts, tree.
 import assert from 'node:assert/strict';
 import type { AppData } from './types';
-import { defaultGoals, dayCompletion, giftStatus, goalProgressFor, goalValue, logWater, monthEnd, overallProgress, periodDays, treeStage, weekKeyOf } from './planner';
+import { climbStage, defaultGoals, dayCompletion, giftStatus, goalProgressFor, goalValue, logWater, monthEnd, overallProgress, periodDays, treeStage, weekKeyOf } from './planner';
 
 const base: AppData = {
   tasks: [
@@ -37,6 +37,7 @@ assert.equal(giftStatus({ ...base, logTrackers: [{ ...base.logTrackers[0], logs:
 const claimedGift = { ...gift, claimedAt: '2026-12-22T00:00:00.000Z' };
 assert.equal(giftStatus({ ...base, planner: { ...base.planner!, gifts: [claimedGift] } }, claimedGift), 'claimed');
 
+assert.deepEqual([0, .25, .5, .75, 1].map(climbStage), ['base camp', 'camp one', 'camp two', 'high camp', 'summit']);
 assert.equal(treeStage(0), 'seed'); assert.equal(treeStage(0.5), 'sapling'); assert.equal(treeStage(1), 'blooming');
 assert.ok(overallProgress(base, '2026-12-22') > 0 && overallProgress(base, '2026-12-22') <= 1);
 

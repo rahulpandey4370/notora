@@ -265,7 +265,51 @@ export interface AppData {
   hiddenFoods?: string[];
   /** Where the weight journey measures from: 'all', a rolling window ('30d', '90d', '180d') or a date (yyyy-MM-dd). Unset = '90d'. */
   journeyFrom?: string;
+  /** Planner 2027: user-set goals, weekly/monthly gifts and books. Unset until first planner edit (defaults live in lib/planner). */
+  planner?: PlannerState;
 }
+
+export type PlannerGoalKind = 'water' | 'gym' | 'tasks' | 'books' | 'steps' | 'weight' | 'tracker' | 'journal' | 'links' | 'notes';
+export interface PlannerGoal {
+  id: string;
+  kind: PlannerGoalKind;
+  label: string;
+  /** For kind 'tracker' (any log tracker) and 'water' (override the tracker named Water). */
+  trackerId?: string;
+  weeklyTarget?: number;
+  monthlyTarget?: number;
+}
+export interface PlannerGift {
+  id: string;
+  period: 'week' | 'month';
+  /** Monday yyyy-MM-dd for a week, yyyy-MM for a month. */
+  periodKey: string;
+  goalId: string;
+  text: string;
+  claimedAt?: string;
+}
+export interface PlannerBook {
+  id: string;
+  title: string;
+  author?: string;
+  status: 'reading' | 'finished';
+  startedAt?: string;
+  finishedAt?: string;
+}
+export interface PlannerEvent {
+  id: string;
+  title: string;
+  /** yyyy-MM-dd */
+  date: string;
+  /** Minutes from midnight. Unused when allDay. */
+  startMin: number;
+  endMin: number;
+  allDay?: boolean;
+  /** 'block' = time blocked off (focus / busy), 'event' = regular calendar event. */
+  kind: 'event' | 'block';
+  notes?: string;
+}
+export interface PlannerState { goals: PlannerGoal[]; gifts: PlannerGift[]; books: PlannerBook[]; events?: PlannerEvent[] }
 
 export interface ProgressPhoto { id: string; date: string; path: string; pose: 'front' | 'side' | 'back'; note?: string }
 export interface FitnessProfile { sex: 'male' | 'female'; birthYear: number; heightCm: number }

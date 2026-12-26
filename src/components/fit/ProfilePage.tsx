@@ -15,6 +15,8 @@ import { LookPicker, useFitLook } from './Looks';
 import { FoodsPanel } from './FoodsPanel';
 import { useFoods } from './useFoods';
 import { TrackerSheet } from './TrackerSheet';
+import { PlannerSettings } from '@/components/planner/PlannerSettings';
+import { CalendarRange } from 'lucide-react';
 
 const REMINDER_LABEL: Record<string, string> = {
   tasks: 'Plan your day: add today’s tasks', breakfast: 'Breakfast + weigh-in', morningSnack: 'Morning snack', lunch: 'Lunch', eveningSnack: 'Evening snack',
@@ -107,6 +109,10 @@ export function ProfilePage({ data, onDataChange, user, onLogout, showcase = fal
 
         <Section icon={UserRound} title="About you & targets" hint="Used for your burn estimate, the rings and every suggestion. Synced to all your devices.">
           <TargetsForm data={data} today={today} onSave={onDataChange} />
+        </Section>
+
+        <Section icon={CalendarRange} title="Planner 2027" hint="Goals and gifts for your tree. Set them here; the Planner page grows the tree and drops gifts when a goal is hit.">
+          <PlannerSettings data={data} onDataChange={onDataChange} />
         </Section>
 
         <Section icon={Ruler} title="Body" hint="Tape measurements and private progress photos: wins the scale doesn’t show.">

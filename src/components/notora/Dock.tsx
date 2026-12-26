@@ -2,7 +2,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Home, CheckSquare, StickyNote, Link2, ListChecks, BookHeart } from 'lucide-react';
+import { Home, CheckSquare, StickyNote, Link2, ListChecks, BookHeart, CalendarRange } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -19,6 +19,7 @@ const navItems = [
   { href: '/links', label: 'Links', icon: Link2 },
   { href: '/logs', label: 'Logs', icon: ListChecks },
   { href: '/journal', label: 'Journal', icon: BookHeart },
+  { href: '/planner', label: 'Planner', icon: CalendarRange },
 ];
 
 export default function Dock() {

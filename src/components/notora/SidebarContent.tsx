@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, CheckSquare, StickyNote, Link2 } from 'lucide-react';
+import { Home, CheckSquare, StickyNote, Link2, CalendarRange } from 'lucide-react';
 import {
   Tooltip,
   TooltipContent,
@@ -16,6 +16,7 @@ const navItems = [
   { href: '/tasks', label: 'Tasks', icon: CheckSquare },
   { href: '/notes', label: 'Notes', icon: StickyNote },
   { href: '/links', label: 'Links', icon: Link2 },
+  { href: '/planner', label: 'Planner', icon: CalendarRange },
 ];
 
 interface SidebarContentProps {

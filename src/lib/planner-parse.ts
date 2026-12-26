@@ -32,7 +32,7 @@ export function parseLine(input: string, today: string): Parsed | null {
     return m;
   };
   const E = '(?=[\\s,]|$)';
-  let date: string | undefined, repeat: number[] | undefined, start: number | null = null, end: number | null = null, m: RegExpExecArray | null;
+  let date: string | undefined, repeat: number[] | undefined, start: number | null = null, end: number | null = null, m: RegExpExecArray | null = null;
 
   if (take(`\\s(?:every ?day|daily)${E}`)) repeat = [0, 1, 2, 3, 4, 5, 6];
   else if (take(`\\s(?:every weekday|on weekdays)${E}`)) repeat = [0, 1, 2, 3, 4];

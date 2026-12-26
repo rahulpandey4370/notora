@@ -1,94 +1,171 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Gift } from 'lucide-react';
-import type { TreeStage } from '@/lib/planner';
-import type { PlannerGift as GiftType } from '@/lib/types';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import type { PlannerGift } from '@/lib/types';
 import { treeStage } from '@/lib/planner';
+import { Confetti } from './bits';
 
-/** Growth stages: seed → sprout → sapling → tree → blooming. */
-export function TreeSvg({ stage, fruit }: { stage: TreeStage; fruit: number }) {
-  const canopy = stage === 'seed' || stage === 'sprout' ? 0 : stage === 'sapling' ? 1 : 2;
+type Branch = { angle: number; len: number; w: number; depth: number; kids: Branch[]; leaves: { x: number; y: number; r: number; s: number; c: number }[]; t: number };
+const DEPTH = 6;
+
+/** The same tree every time: a fixed seed, so growing shows more of one tree, not a new one. */
+function plant(): Branch {
+  let seed = 41;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const make = (depth: number, angle: number, len: number, w: number): Branch => {
+    const n = depth >= DEPTH ? 0 : depth === 0 ? 3 : 2;
+    const spread = depth === 0 ? 38 : 27;
+    return {
+      angle, len, w, depth, t: rnd(),
+      kids: Array.from({ length: n }, (_, i) => make(depth + 1, (i - (n - 1) / 2) * spread * (n === 2 ? 1.75 : 1) + (rnd() - .5) * 18, len * (depth === 0 ? .62 : .76 + rnd() * .1), w * .66)),
+      leaves: depth < 4 ? [] : Array.from({ length: depth === DEPTH ? 4 : 2 }, () => ({ x: (rnd() - .5) * 20, y: -len * rnd() - 2, r: rnd() * 360, s: .75 + rnd() * .7, c: Math.floor(rnd() * 3) })),
+    };
+  };
+  return make(0, 0, 84, 17);
+}
+
+const SEASONS = {
+  winter: { leaf: ['#5f9c8c', '#7db7a4', '#a5d0c0'], bloom: '#eef7ff', falls: '#ffffff', ground: ['#c9dcd9', '#a9c6c1'] },
+  spring: { leaf: ['#6db36a', '#8cc97f', '#b2dd98'], bloom: '#f6a9c4', falls: '#f9bfd3', ground: ['#a5cf8e', '#82b673'] },
+  summer: { leaf: ['#3f8f56', '#57a866', '#7cc07a'], bloom: '#ffd873', falls: '#8cc97f', ground: ['#8fc17d', '#6aa564'] },
+  autumn: { leaf: ['#d9843b', '#e6a344', '#c9593a'], bloom: '#ffd873', falls: '#e08b3f', ground: ['#cbb377', '#a99158'] },
+} as const;
+const seasonOf = (month: number) => (month <= 1 || month === 11 ? 'winter' : month <= 4 ? 'spring' : month <= 8 ? 'summer' : 'autumn');
+const SKIES = { night: ['#0c1a34', '#23395e', '#3b5674'], dawn: ['#6f86b8', '#f0b8a0', '#fbe3c0'], day: ['#7cc0e4', '#b9e0ee', '#e9f6ef'], dusk: ['#46457f', '#c96f7c', '#f5b98a'] } as const;
+export const skyOf = (hour: number) => (hour < 5 || hour >= 20 ? 'night' : hour < 8 ? 'dawn' : hour < 17 ? 'day' : 'dusk');
+
+const vars = (v: Record<string, string>) => v as CSSProperties;
+
+function BranchSvg({ b, grown, leaf, bloom }: { b: Branch; grown: number; leaf: readonly string[]; bloom: string | null }) {
+  const s = Math.max(0, Math.min(1, grown - b.depth)); // each level opens once the one below is nearly out
+  const bend = (b.t - .5) * b.len * .3;
   return (
-    <svg viewBox="0 0 200 220" className="h-full w-full" aria-hidden>
-      <ellipse cx="100" cy="205" rx="70" ry="10" fill="var(--f-line)" opacity=".6" />
-      {stage === 'seed' && <ellipse cx="100" cy="190" rx="14" ry="10" fill="#c08552" />}
-      {stage !== 'seed' && (
-        <>
-          <motion.path d={stage === 'sprout' ? 'M100 190 C98 170 98 160 100 148' : 'M100 195 C96 160 96 130 100 90'}
-            fill="none" stroke="#8a5a2b" strokeWidth={stage === 'sprout' ? 5 : 9} strokeLinecap="round"
-            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .8, ease: 'easeOut' }} />
-          {canopy > 0 && (
-            <>
-              <motion.path d="M100 150 C80 140 70 128 66 112" fill="none" stroke="#8a5a2b" strokeWidth={5} strokeLinecap="round" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: .3 }} />
-              <motion.path d="M100 150 C122 138 132 126 136 110" fill="none" stroke="#8a5a2b" strokeWidth={5} strokeLinecap="round" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: .3 }} />
-              <circle cx="100" cy="86" r={canopy === 1 ? 34 : 48} fill="#4caf50" />
-              <circle cx="66" cy="112" r={canopy === 1 ? 20 : 32} fill="#66bb6a" />
-              <circle cx="136" cy="110" r={canopy === 1 ? 20 : 32} fill="#66bb6a" />
-              {stage === 'blooming' && (
-                <>
-                  <circle cx="82" cy="72" r="7" fill="#f48fb1" /><circle cx="118" cy="68" r="7" fill="#f48fb1" />
-                  <circle cx="100" cy="52" r="6" fill="#f8bbd0" /><circle cx="60" cy="104" r="6" fill="#f48fb1" />
-                  <circle cx="142" cy="102" r="6" fill="#f8bbd0" />
-                </>
-              )}
-              {/* Earned gifts hang as fruit; each is one unclaimed reward. */}
-              {Array.from({ length: Math.min(fruit, 6) }).map((_, i) => (
-                <circle key={i} cx={[82, 118, 100, 64, 138, 100][i]} cy={[96, 92, 112, 122, 120, 66][i]} r="6" fill="#e8604f" stroke="#fff" strokeWidth="2" />
-              ))}
-            </>
-          )}
-          {stage === 'sprout' && <path d="M100 148 C90 136 84 132 76 130 M100 148 C112 134 120 130 128 128" fill="none" stroke="#4caf50" strokeWidth="4" strokeLinecap="round" />}
-        </>
-      )}
-    </svg>
+    <g transform={`rotate(${b.angle.toFixed(1)})`}>
+      <g className={b.depth > 0 && b.depth < 5 ? 'pl-sway' : undefined} style={vars({ '--a': `${(.5 + b.depth * .55).toFixed(2)}deg`, '--t': `${(3.4 + b.t * 2.6).toFixed(2)}s`, '--d': `${(-b.t * 5).toFixed(2)}s` })}>
+        <g className="pl-grow" style={{ transform: `scale(${s.toFixed(3)})` }}>
+          <path d={`M${-b.w / 2} 2 Q${bend - b.w * .36} ${-b.len / 2} ${-b.w * .33} ${-b.len} L${b.w * .33} ${-b.len} Q${bend + b.w * .36} ${-b.len / 2} ${b.w / 2} 2Z`} fill={b.depth < 2 ? 'url(#pl-bark)' : '#8a6446'} />
+          {b.leaves.map((l, i) => (
+            <g key={i} transform={`translate(${l.x.toFixed(1)} ${l.y.toFixed(1)}) rotate(${l.r.toFixed(0)}) scale(${l.s.toFixed(2)})`}>
+              {bloom && i === 0 && b.t > .45
+                ? <g fill={bloom}>{[0, 72, 144, 216, 288].map(r => <ellipse key={r} cy="-4" rx="2.8" ry="4" transform={`rotate(${r})`} />)}<circle r="1.8" fill="#f2b33d" /></g>
+                : <path d="M0 8 C-7 3 -6 -5 0 -10 C6 -5 7 3 0 8Z" fill={leaf[l.c]} />}
+            </g>
+          ))}
+          <g transform={`translate(0 ${-b.len + 1})`}>{b.kids.map((k, i) => <BranchSvg key={i} b={k} grown={grown} leaf={leaf} bloom={bloom} />)}</g>
+        </g>
+      </g>
+    </g>
   );
 }
 
-export function TreePlant({ pct, gifts, onClaim }: { pct: number; gifts: GiftType[]; onClaim: (g: GiftType) => void }) {
-  const [falling, setFalling] = useState<GiftType | null>(null);
-  const stage = treeStage(pct);
-  const shaking = gifts.length > 0;
+const spot = (i: number, n: number) => ({ x: ((i * 73) % 97) / 97 * n, d: ((i * 31) % 50) / 10 });
 
+/**
+ * The year as a living scene. The tree grows with goal progress, the light follows the clock, leaves follow the
+ * season, and every new thing done today (`pulse`) shakes a few leaves loose. An earned gift drops to the grass.
+ */
+export function TreeScene({ pct, pulse, gifts, now, onClaim, children }: { pct: number; pulse: number; gifts: PlannerGift[]; now: Date; onClaim: (g: PlannerGift) => void; children: ReactNode }) {
+  const tree = useMemo(plant, []);
+  const ref = useRef<HTMLDivElement>(null);
+  const [burst, setBurst] = useState(0);
+  const [opening, setOpening] = useState<string | null>(null);
+  const last = useRef(pulse), timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => { if (pulse > last.current) setBurst(b => b + 1); last.current = pulse; }, [pulse]);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (!shaking || falling) return;
-    const t = setTimeout(() => setFalling(gifts[0]), 900);
-    return () => clearTimeout(t);
-  }, [shaking, gifts, falling]);
+    const el = ref.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => { el.dataset.off = String(!e.isIntersecting); });
+    io.observe(el); return () => io.disconnect();
+  }, []);
+
+  const hour = now.getHours() + now.getMinutes() / 60;
+  const sky = skyOf(hour), night = sky === 'night', season = SEASONS[seasonOf(now.getMonth())];
+  const full = Math.min(1, pct), blooming = full >= .7;
+  const grown = 1.3 + full * (DEPTH - .3); // a sapling even at 0, every twig out at 1
+  // Sun from 5 to 20, moon otherwise: both cross left to right.
+  const arc = night ? ((hour + 4) % 24) / 9 : (hour - 5) / 15;
+  const orb = { x: 60 + arc * 680, y: 150 - Math.sin(arc * Math.PI) * 105 };
+  const gift = gifts[0];
+
+  const claim = () => { if (!gift || opening) return; setOpening(gift.id); timer.current = setTimeout(() => { onClaim(gift); setOpening(null); }, 1300); };
 
   return (
-    <div className="relative flex flex-col items-center" aria-live="polite">
-      <motion.div
-        className="h-56 w-52 sm:h-64 sm:w-60"
-        animate={shaking ? { rotate: [0, -3.5, 3.5, -3, 3, -1.5, 0], x: [0, -3, 3, -2, 2, 0] } : { rotate: [0, 1.2, 0, -1.2, 0] }}
-        transition={shaking ? { duration: 1.1, repeat: Infinity, repeatDelay: 1.4, ease: 'easeInOut' } : { duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-      >
-        <TreeSvg stage={stage} fruit={gifts.length} />
-      </motion.div>
-      <p className="f-muted mt-1 text-sm capitalize">{stage} · {Math.round(Math.min(pct, 1) * 100)}% of this week &amp; month’s goals</p>
-      <AnimatePresence>
-        {falling && (
-          <motion.div
-            key={falling.id}
-            initial={{ y: -120, rotate: 0, opacity: 0 }}
-            animate={{ y: 8, rotate: 12, opacity: 1 }}
-            exit={{ opacity: 0, scale: .9 }}
-            transition={{ type: 'spring', stiffness: 120, damping: 16, delay: .15 }}
-            className="absolute top-16 flex flex-col items-center"
-          >
-            <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--f-coral)] text-white shadow-xl">
-              <Gift className="h-8 w-8" aria-hidden />
-            </span>
-            <span className="mt-2 max-w-[220px] text-center text-sm font-semibold">{falling.text}</span>
-            <button type="button" className="f-pill f-pill-primary mt-2 px-4 py-1.5 text-sm" onClick={() => { onClaim(falling); setFalling(null); }}>
-              Claim your treat
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {gifts.length > 0 && !falling && (
-        <p className="mt-2 text-sm font-semibold text-[var(--f-coral)]" role="status">🎁 A gift is ready — shake complete!</p>
-      )}
+    <div ref={ref} className="pl-scene" style={{ background: `linear-gradient(${SKIES[sky].join(',')})`, transition: 'background 1s' }}>
+      <svg viewBox="0 0 800 360" preserveAspectRatio="xMaxYMax slice" className="absolute inset-0 -z-10 h-full w-full" aria-hidden>
+        <defs>
+          <linearGradient id="pl-bark" x1="0" x2="1"><stop stopColor="#6d4a30" /><stop offset=".55" stopColor="#93694a" /><stop offset="1" stopColor="#7a5439" /></linearGradient>
+          <radialGradient id="pl-glow"><stop stopColor={night ? '#dfe9ff' : '#fff3c4'} stopOpacity=".85" /><stop offset="1" stopColor={night ? '#dfe9ff' : '#fff3c4'} stopOpacity="0" /></radialGradient>
+        </defs>
+        {night && Array.from({ length: 38 }, (_, i) => <circle key={i} className="pl-star" cx={spot(i, 800).x} cy={(i * 47) % 190} r={i % 5 ? 1 : 1.8} fill="#fff" style={vars({ '--d': `${-spot(i, 1).d}s` })} />)}
+        <circle cx={orb.x} cy={orb.y} r="80" fill="url(#pl-glow)" />
+        <circle cx={orb.x} cy={orb.y} r="21" fill={night ? '#f3f6ff' : sky === 'day' ? '#fff0b0' : '#ffd29a'} />
+        {night && <circle cx={orb.x + 8} cy={orb.y - 5} r="17" fill={SKIES.night[0]} opacity=".9" />}
+        {!night && [0, 1, 2].map(i => (
+          <g key={i} className="pl-cloud" style={vars({ '--t': `${70 + i * 26}s`, '--d': `${-20 - i * 34}s` })} fill="#fff" opacity={.75 - i * .15}>
+            <g transform={`translate(0 ${44 + i * 36}) scale(${1 - i * .2})`}><ellipse cx="50" cy="20" rx="50" ry="14" /><circle cx="38" cy="12" r="17" /><circle cx="62" cy="9" r="21" /></g>
+          </g>
+        ))}
+        <path d="M0 292 C140 246 260 282 390 262 C540 240 660 262 800 236 V360 H0Z" fill={season.ground[1]} opacity={night ? .35 : .55} />
+        <path d="M0 322 C170 290 330 326 480 306 C620 288 720 312 800 298 V360 H0Z" fill={season.ground[0]} style={{ filter: night ? 'brightness(.42)' : undefined }} />
+
+        <g transform="translate(400 0)" style={{ filter: night ? 'brightness(.78)' : undefined }}>
+          <ellipse cx="200" cy="322" rx={40 + full * 90} ry="9" fill="#000" opacity=".16" />
+          <g className={gift && !opening ? 'pl-shake' : undefined}>
+            <g transform="translate(200 324)"><g className="pl-grow" style={{ transform: `scale(${(.55 + full * .45).toFixed(3)})` }}><BranchSvg b={tree} grown={grown} leaf={season.leaf} bloom={blooming ? season.bloom : null} /></g></g>
+            {gifts.slice(1, 5).map((g, i) => (
+              <g key={g.id} transform={`translate(${[140, 262, 176, 232][i]} ${[150, 146, 118, 176][i]})`}><g className="pl-sway" style={vars({ '--a': '9deg', '--t': '1.6s', '--d': `${-i * .4}s` })}>
+                <path d="M0 0 V16" stroke="#fff" strokeWidth="1.2" /><rect x="-9" y="16" width="18" height="16" rx="3" fill="#e8604f" /><path d="M0 16 V32 M-9 22 H9" stroke="#ffe3a8" strokeWidth="2.6" />
+              </g></g>
+            ))}
+          </g>
+          {Array.from({ length: 11 }, (_, i) => <path key={i} className="pl-sway" d={`M${40 + i * 31} 338 q-3 -10 -7 -16 M${40 + i * 31} 338 q1 -12 3 -20 M${40 + i * 31} 338 q5 -8 9 -12`} fill="none" stroke={season.ground[1]} strokeWidth="2.4" strokeLinecap="round"
+            style={{ ...vars({ '--a': '3deg', '--t': `${2.2 + (i % 4) * .5}s`, '--d': `${-i * .3}s` }), transformBox: 'fill-box', transformOrigin: 'bottom' }} />)}
+          {(blooming || full > .35) && Array.from({ length: blooming ? 12 : 5 }, (_, i) => (
+            <g key={i} transform={`translate(${110 + (i * 53) % 190} ${64 + (i * 29) % 70})`}><path className="pl-fall" d="M0 4 C-4 1 -3 -3 0 -5 C3 -3 4 1 0 4Z" fill={season.falls} style={vars({ '--t': `${7 + (i % 5) * 1.6}s`, '--d': `${-i * 1.3}s`, '--x': `${(i % 2 ? 1 : -1) * (30 + (i * 17) % 60)}px` })} /></g>
+          ))}
+          {night && Array.from({ length: 12 }, (_, i) => <g key={i} transform={`translate(${30 + (i * 61) % 340} ${210 + (i * 37) % 100})`}><circle className="pl-fly" r="2.3" fill="#fff2a0" style={{ ...vars({ '--t': `${4 + (i % 4)}s`, '--d': `${-i * .9}s`, '--x': `${(i % 2 ? 1 : -1) * 26}px` }), filter: 'drop-shadow(0 0 5px #ffe96b)' }} /></g>)}
+          <AnimatePresence>
+            {burst > 0 && (
+              <motion.g key={burst} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: .5, delay: 1.5 }}>
+                {Array.from({ length: 18 }, (_, i) => {
+                  const a = (i / 18) * Math.PI * 2;
+                  return <motion.path key={i} d="M0 7 C-6 3 -5 -4 0 -8 C5 -4 6 3 0 7Z" fill={i % 4 ? season.leaf[i % 3] : season.bloom}
+                    initial={{ x: 200, y: 160, scale: 0, rotate: 0 }} animate={{ x: 200 + Math.cos(a) * (80 + (i % 4) * 22), y: [160, 150 + Math.sin(a) * 90, 260 + (i % 5) * 14], scale: 1.1, rotate: 180 + i * 50 }} transition={{ duration: 1.9, ease: 'easeOut' }} />;
+                })}
+              </motion.g>
+            )}
+          </AnimatePresence>
+        </g>
+      </svg>
+
+      {children}
+
+      <p className="absolute bottom-3 right-4 inline-block rounded-full bg-black/35 px-3 py-1 text-xs font-semibold text-white first-letter:uppercase backdrop-blur" role="img" aria-label={`Your tree is a ${treeStage(full)}: ${Math.round(full * 100)}% of this week and month's goals`}>
+        {treeStage(full)} · {Math.round(full * 100)}% of week &amp; month goals
+      </p>
+
+      <div aria-live="polite">
+        <AnimatePresence>
+          {gift && (
+            <motion.div key={gift.id} className="absolute bottom-12 right-4 z-10 flex max-w-[260px] lg:left-[36%] lg:right-auto items-center gap-3 rounded-3xl bg-[var(--f-card)] p-3 pr-4 text-[var(--f-ink)] shadow-2xl"
+              initial={{ y: -240, rotate: -14, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} exit={{ opacity: 0, scale: .7, y: 20 }} transition={{ type: 'spring', stiffness: 130, damping: 10, delay: .8 }}>
+              <span className="relative h-14 w-14 shrink-0" aria-hidden>
+                <svg viewBox="0 0 56 56" className="h-full w-full overflow-visible">
+                  <rect x="8" y="24" width="40" height="28" rx="5" fill="#e8604f" /><path d="M28 24 V52" stroke="#ffe3a8" strokeWidth="7" />
+                  <motion.g animate={opening ? { y: -26, rotate: -28, opacity: 0 } : { y: 0, rotate: 0 }} transition={{ duration: .6 }}>
+                    <rect x="4" y="15" width="48" height="12" rx="4" fill="#f27a69" /><path d="M28 15 V27" stroke="#ffe3a8" strokeWidth="7" /><path d="M28 15 C18 2 8 10 28 15 C38 2 48 10 28 15Z" fill="#ffe3a8" />
+                  </motion.g>
+                </svg>
+                {opening && <Confetti />}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold leading-snug">{gift.text}</span>
+                <button type="button" className="f-pill f-pill-primary mt-2 text-sm" onClick={claim} disabled={!!opening}>{opening ? 'Enjoy it!' : 'Claim your treat'}</button>
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

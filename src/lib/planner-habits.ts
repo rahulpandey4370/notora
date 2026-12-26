@@ -94,6 +94,8 @@ export type HabitView = { habit: PlannerHabit; done: Set<string>; streak: number
 export type DayState = 'done' | 'rest' | 'missed' | 'today' | 'upcoming' | 'none';
 export type HabitBook = {
   habits: HabitView[];
+  /** Every done day of a habit, removed ones included, so a goal keeps its count. */
+  doneDays: (id: string) => string[];
   /** Habits done and due on a day. */
   count: (day: string) => { done: number; due: number };
   state: (day: string) => DayState;
@@ -149,7 +151,8 @@ export function habitBook(data: AppData, today: string): HabitBook {
       ? { habit, done, streak, doneToday, value: doses.filter(s => takenOn(p, today, s.id)).length, target: doses.length }
       : { habit, done, streak, doneToday, target, value: t ? t.logs.filter(l => l.date === today).reduce((s, l) => s + l.value, 0) : doneToday ? 1 : 0 };
   });
-  return { habits, count, state, streak: run, best, passes: Math.max(0, passes), towardsPass: run % DAYS_PER_PASS, firstDay };
+  const daysOf = (id: string) => { const x = all.find(a => a.habit.id === id); return x ? [...x.done].filter(d => !x.habit.removedOn || d < x.habit.removedOn) : []; };
+  return { habits, doneDays: daysOf, count, state, streak: run, best, passes: Math.max(0, passes), towardsPass: run % DAYS_PER_PASS, firstDay };
 }
 
 /** Tick or untick a by-hand habit, with its XP. */
@@ -176,7 +179,7 @@ export function dayProgress(data: AppData, book: HabitBook, day: string): number
 export function yearGoalProgress(g: PlannerYearGoal, book: HabitBook): { value: number; target: number; pct: number } {
   const [value, target] = g.type === 'milestones' ? [(g.milestones ?? []).filter(m => m.done).length, (g.milestones ?? []).length]
     : g.type === 'amount' ? [g.current ?? 0, g.target ?? 0]
-      : [[...(book.habits.find(h => h.habit.id === g.habitId)?.done ?? [])].filter(d => d >= (g.from ?? '')).length, g.target ?? 0];
+      : [book.doneDays(g.habitId ?? '').filter(d => d >= (g.from ?? '')).length, g.target ?? 0];
   return { value, target, pct: target > 0 ? Math.max(0, Math.min(1, value / target)) : 0 };
 }
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400_000);

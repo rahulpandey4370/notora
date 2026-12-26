@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Plus, Trash2, Target, Gift } from 'lucide-react';
 import type { AppData, PlannerGoal, PlannerGoalKind } from '@/lib/types';
-import { ensurePlanner, monthKeyOf, weekKeyOf } from '@/lib/planner';
+import { format } from 'date-fns';
+import { addDays } from '@/lib/fitness';
+import { ensurePlanner, monthEnd, monthKeyOf, weekKeyOf } from '@/lib/planner';
 
 const KINDS: { id: PlannerGoalKind; label: string; unit: string }[] = [
   { id: 'water', label: 'Water intake', unit: 'ml' },
@@ -36,9 +38,9 @@ export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataC
   const [giftGoalId, setGiftGoalId] = useState('');
   const [giftText, setGiftText] = useState('');
 
-  const today = new Date().toISOString().slice(0, 10);
-  const nextWeek = weekKeyOf(new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86400_000).toISOString().slice(0, 10));
-  const nextMonth = monthKeyOf(new Date(Date.parse(`${today}T00:00:00Z`) + 32 * 86400_000).toISOString().slice(0, 10));
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const nextWeek = weekKeyOf(addDays(today, 7));
+  const nextMonth = monthKeyOf(addDays(monthEnd(monthKeyOf(today)), 1));
   const periodKey = giftPeriod === 'week' ? nextWeek : nextMonth;
 
   const addGoal = () => {

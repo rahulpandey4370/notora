@@ -1,0 +1,145 @@
+'use client';
+import { useEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
+
+/** A card that settles in from a slight tilt, and pauses its own loops while off screen (see planner.css). */
+export function Card({ children, className, label, id }: { children: ReactNode; className?: string; label: string; id?: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => { el.dataset.off = String(!e.isIntersecting); }, { rootMargin: '80px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <motion.section ref={ref} id={id} aria-label={label} className={cn('f-card pl-card p-4 sm:p-5', className)}
+      initial={{ opacity: 0, y: 26, rotate: -1.2, scale: .985 }} whileInView={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
+      viewport={{ once: true, margin: '-30px' }} transition={{ type: 'spring', stiffness: 110, damping: 17 }}>
+      {children}
+    </motion.section>
+  );
+}
+
+export function Title({ children, hint, right }: { children: ReactNode; hint?: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="fit-display text-[1.45rem]">{children}</h2>
+        {hint && <p className="f-muted mt-1 text-sm">{hint}</p>}
+      </div>
+      {right && <div className="shrink-0">{right}</div>}
+    </div>
+  );
+}
+
+/** Words that sharpen into place one after another. */
+export function BlurIn({ text, className }: { text: string; className?: string }) {
+  return (
+    <span className={className} aria-label={text}>
+      {text.split(' ').map((w, i) => (
+        <motion.span key={`${w}-${i}`} aria-hidden className="inline-block whitespace-pre"
+          initial={{ opacity: 0, y: 14, filter: 'blur(10px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          transition={{ duration: .55, delay: .12 + i * .09, ease: [.23, 1, .32, 1] }}>{w} </motion.span>
+      ))}
+    </span>
+  );
+}
+
+/** A number whose digits roll when it changes. */
+export function Roll({ value, className }: { value: string | number; className?: string }) {
+  const s = String(value);
+  return (
+    <span className={cn('inline-flex overflow-hidden tabular-nums', className)} aria-label={s}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        {[...s].map((c, i) => (
+          <motion.span key={`${s.length - i}-${c}`} aria-hidden className="inline-block whitespace-pre"
+            initial={{ y: '70%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '-70%', opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}>{c}</motion.span>
+        ))}
+      </AnimatePresence>
+    </span>
+  );
+}
+
+export function RingBar({ pct, size = 64, stroke = 7, color = 'var(--f-accent)', children, track }: { pct: number; size?: number; stroke?: number; color?: string; children?: ReactNode; track?: string }) {
+  const r = (size - stroke) / 2;
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} stroke={track ?? `color-mix(in srgb, ${color} 20%, transparent)`} />
+        <motion.circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} stroke={color} strokeLinecap="round"
+          initial={{ pathLength: 0 }} animate={{ pathLength: Math.min(1, Math.max(0, pct)) }} transition={{ duration: 1, ease: [.23, 1, .32, 1] }} opacity={pct > 0 ? 1 : 0} />
+      </svg>
+      <span className="relative">{children}</span>
+    </span>
+  );
+}
+
+/** Two stacked waves, 200 wide per period, drawn at y = 0. Scrolled by planner.css. */
+export const WAVE = 'M0 0 C25 -7 75 -7 100 0 S175 7 200 0 S275 -7 300 0 S375 7 400 0 S475 -7 500 0 S575 7 600 0 V400 H0 Z';
+
+/** A flower that opens as `bloom` goes 0 to 1: a closed bud, then petals unfolding one by one. */
+export function Flower({ bloom, color, className }: { bloom: number; color: string; className?: string }) {
+  const open = bloom >= 1;
+  return (
+    <svg viewBox="0 0 60 90" className={className} aria-hidden>
+      <g className="pl-sway" style={{ transformOrigin: '30px 88px' }}>
+        <path d="M30 88 C28 70 31 58 30 38" fill="none" stroke="#5d9b6c" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M30 72 C20 70 15 62 14 55 C24 56 29 63 30 72Z M30 64 C40 62 45 54 46 47 C36 48 31 55 30 64Z" fill="#74b283" />
+        <g transform="translate(30 34)">
+          {open && <motion.circle r="25" fill={color} initial={{ opacity: 0, scale: .4 }} animate={{ opacity: .22, scale: 1 }} transition={{ duration: .7 }} />}
+          {Array.from({ length: 8 }, (_, i) => (
+            <g key={i} transform={`rotate(${open ? i * 45 : (i - 3.5) * 5})`}>
+              <motion.path d="M0 0 C-7 -6 -6 -17 0 -21 C6 -17 7 -6 0 0Z" fill={i % 2 ? color : `color-mix(in srgb, ${color} 70%, white)`}
+                initial={false} animate={{ scale: open ? 1 : .42 + bloom * .3 }} transition={{ type: 'spring', stiffness: 170, damping: 11, delay: open ? i * .035 : 0 }} style={{ transformOrigin: '0px 0px' }} />
+            </g>
+          ))}
+          <motion.circle r="4.6" fill="#f6cf5a" initial={false} animate={{ scale: open ? 1 : 0 }} transition={{ type: 'spring', stiffness: 260, damping: 12, delay: open ? .28 : 0 }} />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/** Paper pieces thrown up and out from the middle of the nearest positioned parent. */
+export function Confetti({ colors = ['#f6cf5a', '#e07a98', '#4caf7d', '#3b9ed8', '#9b7fe0'], count = 26 }: { colors?: string[]; count?: number }) {
+  return (
+    <span className="pointer-events-none absolute left-1/2 top-1/2 z-20" aria-hidden>
+      {Array.from({ length: count }, (_, i) => {
+        const a = (i / count) * Math.PI * 2, d = 70 + ((i * 37) % 70);
+        return <motion.i key={i} className="absolute block h-2.5 w-1.5 rounded-[1px]" style={{ background: colors[i % colors.length] }}
+          initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }} animate={{ x: Math.cos(a) * d, y: [0, Math.sin(a) * d - 50, Math.sin(a) * d + 60], opacity: [1, 1, 0], rotate: 200 + i * 40 }}
+          transition={{ duration: 1.15, ease: 'easeOut' }} />;
+      })}
+    </span>
+  );
+}
+
+/** Text saved when you leave the field, not on every key (each save redraws the page). */
+export function SavedText({ value, onSave, rows, className, ...rest }: { value: string; onSave: (v: string) => void } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const commit = () => { if (text !== value) onSave(text); };
+  return rows
+    ? <textarea {...rest} rows={rows} className={className} value={text} onChange={e => setText(e.target.value)} onBlur={commit} />
+    : <input {...(rest as object)} className={className} value={text} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />;
+}
+
+export const FACES = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
+const FACE_COLOR = ['#b9b4d6', '#a9c3dd', '#e3cf94', '#7dbb87', '#f0a878'];
+/** A mood face, 1-5. Unpicked faces are faded. */
+export function Face({ level, on = true, size = 34 }: { level: number; on?: boolean; size?: number }) {
+  const mouth = ['M11 24 Q17 18 23 24', 'M12 23 Q17 20 22 23', 'M12 22 H22', 'M11 20 Q17 26 23 20', 'M10 19 Q17 29 24 19 Z'][level - 1];
+  return (
+    <svg viewBox="0 0 34 34" width={size} height={size} aria-hidden style={{ opacity: on ? 1 : .42, transition: 'opacity .2s' }}>
+      <circle cx="17" cy="17" r="16" fill={FACE_COLOR[level - 1]} />
+      <g fill="none" stroke="#23322f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {level === 5 ? <path d="M9 14 Q11.5 11 14 14 M20 14 Q22.5 11 25 14" /> : <path d="M12 13.5 v.6 M22 13.5 v.6" strokeWidth="3" />}
+        {level === 1 && <path d="M9 9.5 L14 11.5 M25 9.5 L20 11.5" />}
+        <path d={mouth} fill={level === 5 ? '#23322f' : 'none'} />
+      </g>
+    </svg>
+  );
+}

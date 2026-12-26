@@ -68,6 +68,7 @@ assert.equal(satOnly.count(back(1)).due, 0);
 // Goals count themselves, from their start day.
 const g = { id: 'g', title: 'Stretch 10 days', color: '#000', type: 'habit' as const, habitId: 'h', target: 10, from: back(3) };
 assert.deepEqual(yearGoalProgress(g, habitBook(missed, T)), { value: 3, target: 10, pct: 0.3 });
+assert.equal(yearGoalProgress(g, habitBook(doc({ habits: [{ ...h, removedOn: T }], habitTicks: ticks(1, 2) }), T)).value, 2, 'removing the habit keeps the count');
 assert.equal(yearGoalProgress({ ...g, type: 'milestones', milestones: [] }, old).pct, 0, 'no milestones is not NaN');
 
 // Day card and review.

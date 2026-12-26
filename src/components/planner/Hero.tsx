@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { format } from 'date-fns';
 import { Flame, MapPin, Moon, Sparkles, Sunrise, Sunset } from 'lucide-react';
@@ -14,7 +14,7 @@ import { TreeScene } from './TreePlant';
 const span = (h: number) => { const m = Math.max(1, Math.round(h * 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 
 /** The sky over your tree right now, a greeting, and a line about how today is going. */
-export function Hero({ ctx }: { ctx: Ctx }) {
+export function Hero({ ctx, fitbit }: { ctx: Ctx; /** Sync button; none on the demo page. */ fitbit?: ReactNode }) {
   const { data, planner, book, today, now, save } = ctx;
   const [asking, setAsking] = useState(''); // what the location button last said
   const pct = useMemo(() => overallProgress(data, today), [data, today]), gifts = useMemo(() => unclaimedGifts(data), [data]);
@@ -39,7 +39,7 @@ export function Hero({ ctx }: { ctx: Ctx }) {
   return (
     <TreeScene pct={pct} pulse={pulse} gifts={gifts} now={now} sun={sun} onClaim={g => save({ gifts: planner.gifts.map(x => (x.id === g.id ? { ...x, claimedAt: new Date().toISOString() } : x)) })}>
       <div className={`min-h-[720px] p-5 sm:min-h-[480px] sm:p-7 ${dark ? 'text-white' : 'text-[#12302c]'}`}>
-        <p className="font-semibold"><BlurIn text={format(now, 'EEEE, d MMMM')} /></p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><p className="font-semibold"><BlurIn text={format(now, 'EEEE, d MMMM')} /></p>{fitbit}</div>
         <h1 className="fit-display mt-1 text-[2.6rem] font-medium sm:text-6xl">
           <BlurIn text={`${greeting(hour)},`} key={greeting(hour)} />
           <SavedText aria-label="Your name" className="fit-display block w-full max-w-[9em] bg-transparent italic outline-none placeholder:text-current placeholder:opacity-40 focus:border-b focus:border-current" maxLength={20} placeholder="your name" value={planner.callMe ?? ''} onSave={v => save({ callMe: v.trim() || undefined })} />

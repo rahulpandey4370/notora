@@ -10,6 +10,7 @@ import { CalendarDays, Droplets, Flame, Leaf, ListChecks, Orbit, Redo2, Settings
 import type { AppData, PlannerBook, PlannerState } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useFitLook } from '@/components/fit/Looks';
+import { FitbitChip } from '@/components/fit/FitbitChip';
 import { fitSerif, handFont } from '@/components/fit/font';
 import { ensurePlanner, goalProgressFor, monthKeyOf, setBookStatus, setWater, waterOn, weekKeyOf, PLANNER_YEAR } from '@/lib/planner';
 import { habitBook, waterTargetMl, yearGoalProgress } from '@/lib/planner-habits';
@@ -67,7 +68,7 @@ export function PlannerPage({ data, onDataChange, base = '' }: { data: AppData; 
       <div className={cn('fit-ui pl min-h-full', fitSerif.variable, handFont.variable)}>
         <div className="mx-auto w-full max-w-6xl space-y-4 p-3 pb-16 sm:p-6">
           <header>
-            <Hero ctx={ctx} />
+            <Hero ctx={ctx} fitbit={base ? undefined : <FitbitChip />} />
           </header>
 
           <nav ref={tabs} className="f-scroll-x flex scroll-mt-3 gap-1 overflow-x-auto" role="tablist" aria-label="Planner">

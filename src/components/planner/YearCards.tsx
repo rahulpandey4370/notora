@@ -2,29 +2,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { addDays } from '@/lib/fitness';
-import { PLANNER_YEAR, weekKeyOf } from '@/lib/planner';
+import { PLANNER_YEAR, periodDays } from '@/lib/planner';
+import { moodOn } from '@/lib/planner-habits';
 import type { Ctx } from './ctx';
-import { Card, Title } from './bits';
+import { Compass, Grip } from 'lucide-react';
+import { Card, FACES, Seg, Title } from './bits';
 
-/** Every day as a square, darker the more of its habits were done. */
-export function YearGrid({ ctx }: { ctx: Ctx }) {
-  const { book, today } = ctx;
-  const [span, setSpan] = useState<'recent' | 'year'>('recent');
-  const scroller = useRef<HTMLDivElement>(null);
-  const start = weekKeyOf(span === 'recent' ? addDays(today, -7 * 30) : `${PLANNER_YEAR}-01-01`), weeks = span === 'recent' ? 31 : 53;
-  useEffect(() => { if (span === 'recent' && scroller.current) scroller.current.scrollLeft = 9999; }, [span]);
-  const cells = useMemo(() => Array.from({ length: weeks * 7 }, (_, i) => { const d = addDays(start, i), c = book.count(d), s = book.state(d); return { d, s, level: d > today || d < book.firstDay || !c.due ? 0 : c.done / c.due }; }), [book, start, weeks, today]);
-  const bloom = cells.filter(c => c.level > 0).length;
+const MOOD = ['#b9b4d6', '#8fb4d9', '#e3c56f', '#6fb57b', '#f0956a'];
+/** The year as dots, a row a month, coloured by habits kept or by mood. Tap one to read that day. */
+export function YearDots({ ctx }: { ctx: Ctx }) {
+  const { book, today, data, planner } = ctx, thisYear = today.slice(0, 4);
+  const [year, setYear] = useState(thisYear), [by, setBy] = useState<'habits' | 'mood'>('habits'), [day, setDay] = useState(today);
+  const years = [...new Set([thisYear, String(PLANNER_YEAR)])].sort();
+  const months = useMemo(() => Array.from({ length: 12 }, (_, m) => periodDays('month', `${year}-${String(m + 1).padStart(2, '0')}`).map(d => { const c = book.count(d), known = d >= book.firstDay && d <= today; return { d, rest: book.state(d) === 'rest', level: known && c.due ? c.done / c.due : 0, mood: moodOn(data, d) }; })), [book, data, today, year]);
+  const active = months.flat().filter(c => (by === 'mood' ? c.mood : c.level)).length;
+  const c = book.count(day), mood = moodOn(data, day), line = planner.days?.[day]?.line, open = day >= book.firstDay && day <= today;
   return (
-    <Card label="Consistency">
-      <Title hint={`${bloom} ${bloom === 1 ? 'day' : 'days'} with something done`} right={<div className="flex gap-1">{([['recent', '31 weeks'], ['year', String(PLANNER_YEAR)]] as const).map(([k, l]) => <button key={k} type="button" className="f-pill px-3 text-xs" data-on={span === k} aria-pressed={span === k} onClick={() => setSpan(k)}>{l}</button>)}</div>}>Consistency</Title>
-      <div ref={scroller} className="mt-4 overflow-x-auto pb-1"><div className="flex w-full min-w-[620px] gap-[3px]" role="img" aria-label={`${bloom} active days`}>
-        {Array.from({ length: weeks }, (_, w) => { const first = cells[w * 7].d, newMonth = cells.slice(w * 7, w * 7 + 7).find(c => c.d.endsWith('-01')); return (
-          <motion.div key={first} className="min-w-0 flex-1" initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: w * .012 }}>
-            <span className="f-muted block h-4 overflow-visible whitespace-nowrap text-[11px]">{newMonth ? new Date(`${newMonth.d}T12:00:00`).toLocaleDateString(undefined, { month: 'short' }) : ''}</span>
-            {cells.slice(w * 7, w * 7 + 7).map(c => <span key={c.d} title={`${c.d}: ${c.s === 'rest' ? 'rest day' : `${Math.round(c.level * 100)}%`}`} className={`mb-[3px] block aspect-square rounded-[4px] ${c.d === today ? 'ring-2 ring-[var(--f-coral)]' : ''}`} style={{ background: c.s === 'rest' ? '#dca73a' : c.level ? `color-mix(in srgb, #2f9e62 ${20 + c.level * 80}%, var(--f-card))` : 'color-mix(in srgb, var(--f-ink) 7%, transparent)' }} />)}
-          </motion.div>); })}
-      </div></div>
+    <Card label="Year in dots">
+      <Title icon={Grip} color="#9b7fe0" hint={`${active} ${active === 1 ? 'day' : 'days'} filled in ${year}`}>Year in dots</Title>
+      <div className="mt-3 flex flex-wrap gap-2"><Seg id="dots-by" label="Colour by" value={by} onChange={setBy} options={[['habits', 'Habits'], ['mood', 'Mood']]} />{years.length > 1 && <Seg id="dots-year" label="Year" value={year} onChange={setYear} options={years.map(y => [y, y] as const)} />}</div>
+      <div className="mt-4 space-y-[3px]">{months.map((list, m) => (
+        <motion.div key={`${year}-${m}`} className="flex items-center gap-1" initial={{ opacity: 0, x: -10 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: m * .03 }}>
+          <span className="f-muted w-7 shrink-0 text-[11px] font-semibold sm:w-9">{new Date(Number(year), m, 1).toLocaleDateString(undefined, { month: 'short' })}</span>
+          <span className="grid flex-1 grid-cols-[repeat(31,minmax(0,1fr))]">{list.map(x => { const color = by === 'mood' ? (x.mood ? MOOD[x.mood - 1] : null) : x.rest ? '#dca73a' : x.level ? `color-mix(in srgb, var(--f-accent) ${25 + x.level * 75}%, var(--f-card))` : null; return (
+            <button key={x.d} type="button" tabIndex={x.d === day ? 0 : -1} aria-label={x.d} aria-pressed={x.d === day} onClick={() => setDay(x.d)} onKeyDown={e => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by) { e.preventDefault(); const n = addDays(x.d, by); setDay(n); (e.currentTarget.closest('section')?.querySelector(`[aria-label="${n}"]`) as HTMLElement | null)?.focus(); } }} className="flex aspect-square items-center justify-center p-[8%]"><span className={`block h-full max-h-5 w-full max-w-5 rounded-full transition-transform hover:scale-125 ${x.d === today ? 'ring-2 ring-[var(--f-coral)]' : x.d === day ? 'ring-2 ring-[var(--f-ink)]' : ''}`} style={{ background: color ?? 'color-mix(in srgb, var(--f-ink) 10%, transparent)' }} /></button>); })}</span>
+        </motion.div>))}</div>
+      <p className="mt-4 rounded-2xl bg-[var(--f-tint)] px-4 py-3 text-sm" aria-live="polite"><b>{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</b> {open ? `${c.done} of ${c.due} habits${mood ? `, felt ${FACES[mood - 1].toLowerCase()}` : ''}.` : day > today ? 'Still to come.' : 'Nothing logged.'} {line && <span className="pl-hand">{line}</span>}</p>
     </Card>
   );
 }
@@ -51,7 +54,7 @@ export function LifeWheel({ ctx }: { ctx: Ctx }) {
   };
   return (
     <Card label="Life wheel">
-      <Title hint="Drag a point or slide a bar." right={<span className="f-muted text-sm">Average {avg.toFixed(1)}</span>}>Life wheel</Title>
+      <Title icon={Compass} color="#3fb3a8" hint="Drag a point or slide a bar." right={<span className="f-muted text-sm">Average {avg.toFixed(1)}</span>}>Life wheel</Title>
       <div className="mt-2 grid items-center gap-4 sm:grid-cols-2">
         <svg ref={svg} viewBox="0 0 300 300" className="mx-auto w-full max-w-[320px]" aria-hidden onPointerMove={pull} onPointerUp={() => { if (grab.current != null) { grab.current = null; commit(); } }} onPointerCancel={() => { grab.current = null; }}>
           {[2, 4, 6, 8, 10].map(r => <polygon key={r} points={AREAS.map((_, i) => at(i, r * 10).join()).join(' ')} fill="none" stroke="var(--f-line)" />)}

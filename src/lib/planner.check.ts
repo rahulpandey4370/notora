@@ -27,13 +27,13 @@ assert.equal(goalValue(base, defaultGoals()[3], '2026-12-21', '2026-12-21'), 1, 
 assert.equal(dayCompletion(base, '2026-12-21'), 50);
 assert.equal(dayCompletion(base, '2026-12-22'), null, 'no tasks that day');
 
-const water = goalProgressFor({ ...base, logTrackers: [{ ...base.logTrackers[0], logs: [{ id: 'w', date: '2026-12-21', value: 10500 }] }] }, defaultGoals()[0], 'week', '2026-12-21');
+const water = goalProgressFor({ ...base, logTrackers: [{ ...base.logTrackers[0], logs: [{ id: 'w', date: '2026-12-21', value: 21000 }] }] }, defaultGoals()[0], 'week', '2026-12-21');
 assert.equal(water.met, true, 'weekly water target met');
 assert.equal(water.pct, 1);
 
 const gift = { id: 'g1', period: 'week' as const, periodKey: '2026-12-21', goalId: 'goal-water', text: 'A milkshake' };
 assert.equal(giftStatus({ ...base, planner: { ...base.planner!, gifts: [gift] } }, gift), 'pending');
-assert.equal(giftStatus({ ...base, logTrackers: [{ ...base.logTrackers[0], logs: [{ id: 'w', date: '2026-12-21', value: 10500 }] }], planner: { ...base.planner!, gifts: [gift] } }, gift), 'earned');
+assert.equal(giftStatus({ ...base, logTrackers: [{ ...base.logTrackers[0], logs: [{ id: 'w', date: '2026-12-21', value: 21000 }] }], planner: { ...base.planner!, gifts: [gift] } }, gift), 'earned');
 const claimedGift = { ...gift, claimedAt: '2026-12-22T00:00:00.000Z' };
 assert.equal(giftStatus({ ...base, planner: { ...base.planner!, gifts: [claimedGift] } }, claimedGift), 'claimed');
 

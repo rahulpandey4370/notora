@@ -2,7 +2,7 @@
 // Pure; checked by `npx tsx src/lib/planner-habits.check.ts`. Dates are 'yyyy-MM-dd'.
 // A habit's ticks are worked out from logged data; only hand ticks, rest days and doses taken are stored.
 import { addDays, findTracker, isFitbitEntry, valueOn } from '@/lib/fitness';
-import { dowOf, periodDays, waterTracker, weekKeyOf } from '@/lib/planner';
+import { WATER_ML, dowOf, periodDays, waterTracker, weekKeyOf } from '@/lib/planner';
 import { doneOn, taskDay, tasksOn } from '@/lib/task-status';
 import type { AppData, HabitSource, LogTracker, Mood, PlannerDay, PlannerHabit, PlannerSince, PlannerState, PlannerSupplement, PlannerYearGoal, SupplementSlot } from '@/lib/types';
 
@@ -35,8 +35,20 @@ export function toggleDose(p: PlannerState, id: string, day: string): PlannerSta
 // --- Habits -----------------------------------------------------------------------------------
 export const waterTargetMl = (data: AppData) => {
   const weekly = data.planner?.goals.find(g => g.kind === 'water')?.weeklyTarget;
-  return weekly ? Math.round(weekly / 7) : 2500;
+  return weekly ? Math.round(weekly / 7) : WATER_ML;
 };
+/** The target a past day was lived under. */
+export const waterTargetOn = (data: AppData, day: string) => data.planner?.waterBefore?.find(b => day < b.until)?.ml ?? waterTargetMl(data);
+/** Set the day's target. Earlier days keep the old one, so their ticks and streaks stay as they were. */
+export function setWaterTarget(p: PlannerState, ml: number, today: string): PlannerState {
+  const old = p.goals.find(g => g.kind === 'water'), was = old?.weeklyTarget ? Math.round(old.weeklyTarget / 7) : WATER_ML;
+  if (was === ml) return p;
+  const to = { weeklyTarget: ml * 7, monthlyTarget: ml * 30 }, before = p.waterBefore ?? [];
+  return {
+    ...p, goals: old ? p.goals.map(g => (g === old ? { ...g, ...to } : g)) : [...p.goals, { id: 'goal-water', kind: 'water', label: 'Water intake', ...to }],
+    waterBefore: before.some(b => b.until === today) ? before : [...before, { until: today, ml: was, weekly: old?.weeklyTarget, monthly: old?.monthlyTarget }],
+  };
+}
 /** The starter habits: only ones this document already has data for, plus water. */
 export function defaultHabits(data: AppData): PlannerHabit[] {
   const steps = findTracker(data, 'steps'), sleep = findTracker(data, 'sleep');
@@ -61,10 +73,13 @@ export function habitTarget(data: AppData, h: PlannerHabit): number {
   if (h.source === 'water') return waterTargetMl(data);
   if (h.source === 'steps') return habitTracker(data, h)?.goal ?? 8000;
   if (h.source === 'sleep') return 7;
+  if (h.source === 'pages') return 10;
+  if (h.source === 'focus') return 60;
   if (h.source === 'tracker') return habitTracker(data, h)?.goal ?? 1;
   return 1;
 }
-export const HABIT_UNIT: Partial<Record<HabitSource, string>> = { water: 'ml', steps: 'steps', sleep: 'h' };
+export const HABIT_UNIT: Partial<Record<HabitSource, string>> = { water: 'ml', steps: 'steps', sleep: 'h', pages: 'pages', focus: 'min' };
+const DAY_FIELD = { pages: 'pages', focus: 'focusMin' } as const;
 
 /** Every day this habit was done, from the data it follows. */
 function doneDays(data: AppData, h: PlannerHabit): Set<string> {
@@ -83,10 +98,13 @@ function doneDays(data: AppData, h: PlannerHabit): Set<string> {
     case 'supplements':
       for (const d of Object.keys(p?.supplementLog ?? {})) { const due = dueSupplements(p, d); if (due.length && due.every(s => takenOn(p, d, s.id))) out.add(d); }
       break;
+    case 'pages': case 'focus':
+      for (const [d, x] of Object.entries(p?.days ?? {})) if ((x[DAY_FIELD[h.source]] ?? 0) >= habitTarget(data, h)) out.add(d);
+      break;
     default: {
       const sums = new Map<string, number>(), target = habitTarget(data, h);
       for (const l of habitTracker(data, h)?.logs ?? []) sums.set(l.date, (sums.get(l.date) ?? 0) + l.value);
-      for (const [d, v] of sums) if (v >= target) out.add(d);
+      for (const [d, v] of sums) if (v >= (h.source === 'water' && !h.target ? waterTargetOn(data, d) : target)) out.add(d);
     }
   }
   return out;
@@ -114,7 +132,7 @@ export type HabitBook = {
  */
 export function habitBook(data: AppData, today: string): HabitBook {
   const p = data.planner, rest = new Set(p?.restDays ?? []);
-  const dueOn = (h: PlannerHabit, day: string) => live(h, day) && (h.source !== 'supplements' || dueSupplements(p, day).length > 0);
+  const dueOn = (h: PlannerHabit, day: string) => live(h, day) && (h.source !== 'supplements' || dueSupplements(p, day).length > 0) && (!h.days?.length || h.days.includes(dowOf(day)));
   const all = habitsOf(data).map(habit => ({ habit, done: doneDays(data, habit) }));
   const floor = addDays(today, -730);
   let firstDay = today;
@@ -122,7 +140,10 @@ export function habitBook(data: AppData, today: string): HabitBook {
 
   const count = (day: string) => {
     let done = 0, due = 0;
-    for (const x of all) if (dueOn(x.habit, day)) { due++; if (x.done.has(day)) done++; }
+    for (const x of all) {
+      const did = x.done.has(day) && live(x.habit, day);
+      if (dueOn(x.habit, day) || (did && x.habit.days?.length)) { due++; if (did) done++; }
+    }
     return { done, due };
   };
   const kept = (day: string) => { const c = count(day); return c.due > 0 && c.done * 2 >= c.due; };
@@ -145,13 +166,13 @@ export function habitBook(data: AppData, today: string): HabitBook {
   const habits = all.filter(x => live(x.habit, today)).map(({ habit, done }): HabitView => {
     let streak = done.has(today) ? 1 : 0;
     for (let d = addDays(today, -1); d >= firstDay; d = addDays(d, -1)) {
-      if (done.has(d)) streak++; else if (!rest.has(d) && dueOn(habit, d)) break;
+      if (done.has(d)) streak++; else if (!rest.has(d) && (d < (habit.since ?? '') || dueOn(habit, d))) break;
     }
     const doneToday = done.has(today), target = habitTarget(data, habit), t = habitTracker(data, habit);
     const doses = dueSupplements(p, today);
     return habit.source === 'supplements'
       ? { habit, done, streak, doneToday, value: doses.filter(s => takenOn(p, today, s.id)).length, target: doses.length }
-      : { habit, done, streak, doneToday, target, value: t ? t.logs.filter(l => l.date === today).reduce((s, l) => s + l.value, 0) : doneToday ? 1 : 0 };
+      : { habit, done, streak, doneToday, target, value: habit.source === 'pages' || habit.source === 'focus' ? p?.days?.[today]?.[DAY_FIELD[habit.source]] ?? 0 : t ? t.logs.filter(l => l.date === today).reduce((s, l) => s + l.value, 0) : doneToday ? 1 : 0 };
   });
   const daysOf = (id: string) => { const x = all.find(a => a.habit.id === id); return x ? [...x.done].filter(d => !x.habit.removedOn || d < x.habit.removedOn) : []; };
   return { habits, doneDays: daysOf, count, state, streak: run, best, passes: Math.max(0, passes), towardsPass: run % DAYS_PER_PASS, firstDay };
@@ -178,9 +199,14 @@ export function dayProgress(data: AppData, book: HabitBook, day: string): number
 }
 
 // --- Year goals -------------------------------------------------------------------------------
-export function yearGoalProgress(g: PlannerYearGoal, book: HabitBook): { value: number; target: number; pct: number } {
+export function yearGoalProgress(g: PlannerYearGoal, book: HabitBook, data?: AppData): { value: number; target: number; pct: number } {
+  if (g.type === 'weight') {
+    const start = g.current ?? 0, target = g.target ?? 0, value = findTracker(data ?? ({} as AppData), 'weight')?.logs.filter(l => l.value > 0).sort((a, b) => b.date.localeCompare(a.date))[0]?.value ?? start;
+    return { value, target, pct: start === target ? 0 : Math.max(0, Math.min(1, (start - value) / (start - target))) };
+  }
   const [value, target] = g.type === 'milestones' ? [(g.milestones ?? []).filter(m => m.done).length, (g.milestones ?? []).length]
     : g.type === 'amount' ? [g.current ?? 0, g.target ?? 0]
+      : g.type === 'books' ? [(data?.planner?.books ?? []).filter(b => b.status === 'finished' && (b.finishedAt ?? '').slice(0, 10) >= (g.from ?? '')).length, g.target ?? 0]
       : [book.doneDays(g.habitId ?? '').filter(d => d >= (g.from ?? '')).length, g.target ?? 0];
   return { value, target, pct: target > 0 ? Math.max(0, Math.min(1, value / target)) : 0 };
 }

@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** True in the Summit theme. */
@@ -26,14 +27,29 @@ export function Card({ children, className, label, id }: { children: ReactNode; 
   );
 }
 
-export function Title({ children, hint, right }: { children: ReactNode; hint?: ReactNode; right?: ReactNode }) {
+export function Title({ children, hint, right, icon: Icon, color = 'var(--f-accent)' }: { children: ReactNode; hint?: ReactNode; right?: ReactNode; icon?: LucideIcon; color?: string }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
+    <div className="flex items-start gap-3">
+      {Icon && <span className="pl-badge" style={{ '--c': color } as React.CSSProperties}><Icon className="h-5 w-5" aria-hidden /></span>}
+      <div className="min-w-0 flex-1">
         <h2 className="fit-display text-[1.45rem]">{children}</h2>
-        {hint && <p className="f-muted mt-1 text-sm">{hint}</p>}
+        {hint && <p className="f-muted mt-0.5 text-sm">{hint}</p>}
       </div>
       {right && <div className="shrink-0">{right}</div>}
+    </div>
+  );
+}
+
+/** One of a few: a sliding highlight behind the picked one. */
+export function Seg<T extends string>({ id, value, options, onChange, label, className }: { id: string; value: T; options: readonly (readonly [T, ReactNode])[]; onChange: (v: T) => void; label: string; className?: string }) {
+  return (
+    <div role="group" aria-label={label} className={cn('pl-seg inline-flex max-w-full rounded-full p-1', className)}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)} className={`relative min-h-10 flex-1 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold ${v === value ? '' : 'f-muted'}`}>
+          {v === value && <motion.span layoutId={`seg-${id}`} className="pl-seg-on absolute inset-0 rounded-full" transition={{ type: 'spring', stiffness: 380, damping: 30 }} />}
+          <span className="relative">{text}</span>
+        </button>
+      ))}
     </div>
   );
 }

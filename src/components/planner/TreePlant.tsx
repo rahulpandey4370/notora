@@ -97,7 +97,7 @@ export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { 
 
   return (
     <div ref={ref} className="pl-scene" style={{ background: `linear-gradient(${sky.colors.join(',')})` }}>
-      <svg viewBox="0 0 800 360" preserveAspectRatio="xMaxYMax slice" className={`absolute inset-x-0 bottom-0 -z-10 w-full overflow-visible sm:h-full ${rugged ? 'h-[42%]' : 'h-[52%]'}`} aria-hidden>
+      <svg viewBox="0 0 800 360" preserveAspectRatio="xMaxYMax slice" className={`absolute inset-x-0 bottom-0 -z-10 w-full overflow-visible sm:h-full ${rugged ? 'h-[290px]' : 'h-[330px]'}`} aria-hidden>
         <defs>
           <linearGradient id="pl-bark" x1="0" x2="1"><stop stopColor="#6d4a30" /><stop offset=".55" stopColor="#93694a" /><stop offset="1" stopColor="#7a5439" /></linearGradient>
           <radialGradient id="pl-glow"><stop stopColor={low > .4 ? '#ffd9a0' : '#fff3c4'} stopOpacity=".9" /><stop offset="1" stopColor="#ffc27a" stopOpacity="0" /></radialGradient>
@@ -173,7 +173,7 @@ export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { 
       <div aria-live="polite">
         <AnimatePresence>
           {gift && (
-            <motion.div key={gift.id} className="absolute bottom-12 right-4 z-10 flex max-w-[260px] lg:left-[36%] lg:right-auto items-center gap-3 rounded-3xl bg-[var(--f-card)] p-3 pr-4 text-[var(--f-ink)] shadow-2xl"
+            <motion.div key={gift.id} className="z-10 flex max-sm:mx-5 sm:absolute sm:bottom-12 sm:right-4 sm:max-w-[260px] lg:left-[36%] lg:right-auto items-center gap-3 rounded-3xl bg-[var(--f-card)] p-3 pr-4 text-[var(--f-ink)] shadow-2xl"
               initial={{ y: -240, rotate: -14, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} exit={{ opacity: 0, scale: .7, y: 20 }} transition={{ type: 'spring', stiffness: 130, damping: 10, delay: .8 }}>
               <span className="relative h-14 w-14 shrink-0" aria-hidden>
                 <svg viewBox="0 0 56 56" className="h-full w-full overflow-visible">
@@ -192,6 +192,8 @@ export function TreeScene({ pct, pulse, gifts, now, sun, onClaim, children }: { 
           )}
         </AnimatePresence>
       </div>
+      {/* On a phone the tree or the mountain gets its own room under the words. */}
+      <div className={`sm:hidden ${rugged ? 'h-[270px]' : 'h-[310px]'}`} aria-hidden />
     </div>
   );
 }

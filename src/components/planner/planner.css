@@ -1,7 +1,7 @@
 /* Planner motion. Loops run in CSS so they can be paused off screen and switched off for reduced motion. */
 .pl { font-feature-settings: 'tnum'; }
 .pl-hand { font-family: var(--font-hand), 'Bradley Hand', cursive; font-size: 1.35rem; line-height: 1.9rem; }
-.pl-ruled { background: repeating-linear-gradient(transparent 0 1.85rem, var(--f-line) 1.85rem 1.9rem); border: 0; width: 100%; resize: none; outline: none; color: var(--f-ink); padding: 0 .25rem; }
+.pl-ruled { background: repeating-linear-gradient(transparent 0 1.85rem, color-mix(in srgb, var(--f-ink) 22%, transparent) 1.85rem 1.9rem); border: 0; width: 100%; resize: none; outline: none; color: var(--f-ink); padding: 0 .25rem; }
 .pl-ruled:focus-visible { box-shadow: 0 2px 0 var(--f-accent); }
 .pl button:focus-visible, .pl a:focus-visible, .pl [role="slider"]:focus-visible { outline: 2px solid var(--f-accent); outline-offset: 2px; }
 .pl .f-pill[data-on="true"] { background: var(--f-deep); color: #fff; border-color: transparent; }
@@ -90,3 +90,51 @@ html.dark .fit-ui.pl[data-theme="summit"] {
 @media (prefers-reduced-motion: reduce) {
   .pl *, .pl *::before { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* v3: the page is lit by the sky (--sky-a to c, set by PlannerPage), and cards sit on it with depth instead of outlines. */
+html.dark .fit-ui.pl:not([data-theme]) { --f-bg: #0c1120; --f-card: #161d30; --f-line: #27314a; --f-tint: #1d2640; --f-soft: #26365a; --f-ink: #edf1fb; --f-sec: #a3aec8; }
+.fit-ui.pl { position: relative; isolation: isolate; overflow-x: clip; }
+.pl::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: min(1100px, 100%); z-index: -1; pointer-events: none; opacity: .5; transition: opacity .6s;
+  background: radial-gradient(70% 60% at 12% 0%, var(--sky-b, transparent), transparent 70%), radial-gradient(60% 55% at 95% 12%, var(--sky-c, transparent), transparent 70%), linear-gradient(var(--sky-a, transparent), transparent 60%);
+}
+.dark .pl::before { opacity: .3; }
+main:has(> .pl) { overflow: visible; } /* it never scrolls itself, and as a scroller it would stop the side menu sticking */
+.pl .f-card {
+  border: 1px solid color-mix(in srgb, var(--f-line) 65%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--f-card) 96%, #fff), color-mix(in srgb, var(--f-card) 90%, transparent));
+  box-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 1px 2px rgb(20 30 60 / .05), 0 18px 40px -26px rgb(20 30 60 / .38);
+}
+.dark .pl .f-card { background: linear-gradient(160deg, color-mix(in srgb, var(--f-card) 95%, #fff), color-mix(in srgb, var(--f-card) 92%, transparent)); box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset, 0 22px 44px -26px rgb(0 0 0 / .8); }
+.pl .pl-card { border-radius: 26px; }
+.pl .f-pill { box-shadow: 0 1px 2px rgb(20 30 60 / .06); }
+.pl .f-pill:not(:disabled):hover, .pl .f-icon-btn:not(:disabled):hover { background: color-mix(in srgb, var(--f-accent) 12%, var(--f-card)); }
+.pl .f-pill-primary, .pl .f-pill-primary:not(:disabled):hover { background: linear-gradient(180deg, color-mix(in srgb, var(--f-deep) 88%, #fff), var(--f-deep)); box-shadow: 0 8px 18px -10px var(--f-deep); }
+.pl .f-icon-btn:disabled { opacity: .35; }
+.pl-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 14px; color: color-mix(in srgb, var(--c) 78%, var(--f-ink)); background: linear-gradient(145deg, color-mix(in srgb, var(--c) 30%, var(--f-card)), color-mix(in srgb, var(--c) 14%, var(--f-card))); box-shadow: 0 1px 0 rgb(255 255 255 / .35) inset; }
+.pl-seg { background: color-mix(in srgb, var(--f-ink) 7%, transparent); }
+.pl-seg-on { background: var(--f-card); box-shadow: 0 2px 8px -2px rgb(20 30 60 / .3); }
+.dark .pl-seg-on { background: color-mix(in srgb, var(--f-card) 78%, #fff); }
+.pl[data-theme="summit"] :is(.pl-badge, .pl-tile, .pl-seg, .pl-seg-on, .pl-seg button) { border-radius: 6px; }
+
+/* habit tiles: quiet until done, then full colour with dark ink on it */
+.pl-tile { position: relative; isolation: isolate; display: flex; flex-direction: column; width: 100%; height: 148px; padding: .85rem; text-align: left; overflow: hidden; border-radius: 22px; background: linear-gradient(155deg, color-mix(in srgb, var(--c) 20%, var(--f-card)), color-mix(in srgb, var(--c) 9%, var(--f-card))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent); transition: transform .2s var(--f-ease), box-shadow .3s; }
+button.pl-tile:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent), 0 16px 26px -18px var(--c); }
+.pl-tile[data-done="true"] { color: #101a2b; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 48%, #fff), color-mix(in srgb, var(--c) 82%, #fff)); box-shadow: 0 14px 26px -18px var(--c), inset 0 1px 0 rgb(255 255 255 / .5); }
+
+/* side menu */
+.pl-nav { background: linear-gradient(170deg, color-mix(in srgb, var(--sky-b, var(--f-soft)) 34%, var(--f-card)), var(--f-card) 65%); }
+.dark .pl-nav { background: linear-gradient(170deg, color-mix(in srgb, var(--sky-b, var(--f-soft)) 24%, var(--f-card)), var(--f-card) 65%); }
+
+/* vision board */
+.pl-board { background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--f-ink) 13%, transparent) 1px, transparent 1.5px) 0 0 / 22px 22px, linear-gradient(140deg, color-mix(in srgb, var(--sky-b, #fff) 26%, var(--f-card)), color-mix(in srgb, var(--sky-c, #fff) 20%, var(--f-card))); }
+.pl-photo { background: #fffdf8; color: #23303a; padding: 7% 7% 4%; border-radius: 4px; box-shadow: 0 12px 24px -12px rgb(0 0 0 / .5), 0 1px 3px rgb(0 0 0 / .2); }
+
+.pl form > .f-pill { flex: none; white-space: nowrap; }
+.pl input[type="range"] { color-scheme: light; }
+.dark .pl input[type="range"] { color-scheme: dark; }
+.pl[data-theme="summit"] .f-card { border-radius: 6px !important; }
+/* PT Sans draws a rouble sign where the rupee belongs, so that one character comes from the system. */
+@font-face { font-family: 'Rupee'; src: local('Helvetica Neue'), local('Arial'), local('Roboto'), local('Noto Sans'); unicode-range: U+20B9; }
+@font-face { font-family: 'Rupee'; font-weight: 700; src: local('Helvetica Neue Bold'), local('Arial Bold'), local('Roboto Bold'), local('Noto Sans Bold'); unicode-range: U+20B9; }
+.pl { font-family: 'Rupee', 'PT Sans', sans-serif; }

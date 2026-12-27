@@ -5,7 +5,8 @@ import { Plus, Trash2, Target, Gift } from 'lucide-react';
 import type { AppData, PlannerGoal, PlannerGoalKind } from '@/lib/types';
 import { format } from 'date-fns';
 import { addDays } from '@/lib/fitness';
-import { ensurePlanner, monthEnd, monthKeyOf, weekKeyOf } from '@/lib/planner';
+import { monthEnd, monthKeyOf, weekKeyOf } from '@/lib/planner';
+import { openPlanner } from '@/lib/planner-upgrade';
 
 const KINDS: { id: PlannerGoalKind; label: string; unit: string }[] = [
   { id: 'water', label: 'Water intake', unit: 'ml' },
@@ -24,9 +25,9 @@ const num = (v: string) => { const n = Number(v); return v === '' || Number.isNa
 
 /** Planner goals and gifts — set here on the Profile page; the Planner page reads them. */
 export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataChange: (d: AppData) => void }) {
-  const { data: withPlanner, planner } = ensurePlanner(data);
+  const today = format(new Date(), 'yyyy-MM-dd'), planner = openPlanner(data, today);
   const save = (plannerPatch: Partial<typeof planner>) =>
-    onDataChange({ ...withPlanner, planner: { ...planner, ...plannerPatch } });
+    onDataChange({ ...data, planner: { ...planner, ...plannerPatch } });
 
   const [kind, setKind] = useState<PlannerGoalKind>('water');
   const [label, setLabel] = useState('');
@@ -38,7 +39,6 @@ export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataC
   const [giftGoalId, setGiftGoalId] = useState('');
   const [giftText, setGiftText] = useState('');
 
-  const today = format(new Date(), 'yyyy-MM-dd');
   const periods = [
     { period: 'week', key: weekKeyOf(today), label: 'this week' }, { period: 'week', key: weekKeyOf(addDays(today, 7)), label: 'next week' },
     { period: 'month', key: monthKeyOf(today), label: 'this month' }, { period: 'month', key: monthKeyOf(addDays(monthEnd(monthKeyOf(today)), 1)), label: 'next month' },

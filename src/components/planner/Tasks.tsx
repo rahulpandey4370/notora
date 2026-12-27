@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
-import { ArrowRight, CalendarDays, Check, CheckSquare, Plus, Repeat, WandSparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, CheckSquare, Plus, Repeat, Star, WandSparkles } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import type { AppData, PlannerEvent, Task } from '@/lib/types';
 import { doneOn, movedTo, pastOpen, taskDay, tasksOn, toggleOn } from '@/lib/task-status';
@@ -53,7 +53,7 @@ function Row({ task, on, onToggle, late }: { task: Task; on: boolean; onToggle: 
     <motion.li layoutId={`task-${task.id}`} transition={{ type: 'spring', stiffness: 210, damping: 24 }} exit={{ opacity: 0, x: 30 }}>
       <button type="button" role="checkbox" aria-checked={on} onClick={onToggle} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-1 text-left hover:bg-[var(--f-tint)]">
         <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${on ? 'border-transparent bg-[var(--f-deep)] text-white dark:text-[#04201f]' : 'border-[var(--f-sec)]'}`}>{on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 13 }}><Check className="h-4 w-4" strokeWidth={3} aria-hidden /></motion.span>}</span>
-        <span className={`relative min-w-0 flex-1 truncate font-medium ${on ? 'f-muted' : ''}`}>{task.title}{on && <motion.i aria-hidden className="absolute left-0 top-1/2 h-px w-full origin-left bg-current" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} />}</span>
+        <span className="min-w-0 flex-1"><span className={`relative inline-block max-w-full truncate align-bottom font-medium ${on ? 'f-muted' : ''}`}>{task.title}{on && <motion.i aria-hidden className="absolute left-0 top-1/2 h-px w-full origin-left bg-current" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} />}</span></span>
         {task.type !== 'single' && <Repeat className="f-muted h-3.5 w-3.5" aria-label="Repeats" />}
         {late ? <span className="text-sm font-medium text-[var(--f-coral)]">{day(late)}</span> : <span className="f-muted text-xs">{task.priority}</span>}
       </button>
@@ -73,7 +73,7 @@ export function Tasks({ ctx }: { ctx: Ctx }) {
   const moveAll = () => { const ids = new Set(late.map(t => t.id)); onDataChange({ ...data, tasks: data.tasks.map(t => (ids.has(t.id) ? movedTo(t, today) : t)) }); };
   return (
     <Card label="Tasks">
-      <Title hint={mine.length ? `${mine.filter(x => x.on).length} of ${mine.length} done` : 'Nothing planned yet'}>Today’s tasks</Title>
+      <Title icon={CheckSquare} color="#4caf7d" hint={mine.length ? `${mine.filter(x => x.on).length} of ${mine.length} done` : 'Nothing planned yet'}>Today’s tasks</Title>
       <div className="mt-3"><TypeToAdd ctx={ctx} examples={['Buy flowers', 'Call the bank tomorrow 4pm']} /></div>
       <LayoutGroup id="tasks">
         <AnimatePresence initial={false}>
@@ -106,7 +106,7 @@ export function ClearYourHead({ ctx }: { ctx: Ctx }) {
   };
   return (
     <Card label="Clear your head">
-      <Title hint="One thought per line. Lines with a time go on the calendar, the rest become tasks.">Clear your head</Title>
+      <Title icon={WandSparkles} color="#9b7fe0" hint="One thought per line. Lines with a time go on the calendar, the rest become tasks.">Clear your head</Title>
       <textarea className="f-input mt-3" rows={4} value={text} onChange={e => { setText(e.target.value); setSorted(''); }} aria-label="Thoughts, one per line" placeholder={'dentist tue 4pm\ngym every mon wed fri 7am\nbuy flowers'} />
       <ul className="mt-2 space-y-1">
         <AnimatePresence>{items.map((p, i) => (
@@ -128,7 +128,7 @@ export function TopThree({ ctx, week }: { ctx: Ctx; week: string[] }) {
   const ideas = week.filter(w => w && !list.some(x => x.text === w));
   return (
     <Card label="Top three">
-      <Title>Top three</Title>
+      <Title icon={Star} color="#d8a93a" hint="If only three things get done, these.">Top three</Title>
       <ol className="mt-2">
         {list.map((x, i) => (
           <li key={i} className="flex items-center gap-2 border-b border-[var(--f-line)] last:border-0">
@@ -139,7 +139,7 @@ export function TopThree({ ctx, week }: { ctx: Ctx; week: string[] }) {
           </li>
         ))}
       </ol>
-      {ideas.length > 0 && free >= 0 && <div className="mt-2 flex flex-wrap gap-2"><span className="f-muted w-full text-xs">From your weekly review</span>{ideas.map(w => <button key={w} type="button" className="f-chip" onClick={() => set(free, { text: w })}><Plus className="h-3 w-3" aria-hidden />{w}</button>)}</div>}
+      {ideas.length > 0 && free >= 0 && <div className="mt-2 flex flex-wrap gap-2"><span className="f-muted w-full text-xs">From your reviews</span>{ideas.map(w => <button key={w} type="button" className="f-chip" onClick={() => set(free, { text: w })}><Plus className="h-3 w-3" aria-hidden />{w}</button>)}</div>}
     </Card>
   );
 }

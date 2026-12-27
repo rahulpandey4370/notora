@@ -87,8 +87,8 @@ function demoPlanner(): PlannerState {
       { id: 'habit-water', name: 'Drink water', color: '#3b9ed8', source: 'water' },
       { id: 'habit-supplements', name: 'Supplements', color: '#e0905a', source: 'supplements' },
       { id: 'habit-steps', name: 'Walk', color: '#4caf7d', source: 'steps', target: 8000 },
-      { id: 'habit-read', name: 'Read before bed', color: '#9b7fe0', source: 'manual' },
-      { id: 'habit-stretch', name: 'Stretch', color: '#e07a98', source: 'manual' },
+      { id: 'habit-read', name: 'Read before bed', color: '#9b7fe0', source: 'manual', part: 'evening' },
+      { id: 'habit-stretch', name: 'Stretch', color: '#e07a98', source: 'manual', part: 'morning' },
     ],
     habitTicks: Object.fromEntries(past.filter(i => i !== 2).map(i => [ymd(i), [...(i % 6 ? ['habit-read'] : []), ...(i % 4 ? ['habit-stretch'] : [])]])),
     supplements: [
@@ -126,6 +126,14 @@ function demoPlanner(): PlannerState {
     ] },
     wheel: { Body: 6, Mind: 5, Work: 8, Money: 6, Love: 8, Family: 7, Fun: 4, Growth: 6 },
     glassMl: 250,
+    money: {
+      jar: { name: 'Rainy day', goal: 100000, saved: 82000 }, noSpend: [ymd(1), ymd(4), ymd(6)],
+      budgets: [{ name: 'Home', limit: 30000 }, { name: 'Food', limit: 12000 }, { name: 'Travel', limit: 6000 }, { name: 'Fun', limit: 5000 }, { name: 'Health', limit: 4000 }],
+      entries: [
+        { id: 'c1', date: ymd(8), name: 'Salary', amount: 90000 }, { id: 'c2', date: ymd(7), name: 'Rent', amount: 28000, category: 'Home' }, { id: 'c3', date: ymd(5), name: 'Groceries', amount: 4200, category: 'Food' },
+        { id: 'c4', date: ymd(3), name: 'Dinner out', amount: 1850, category: 'Fun' }, { id: 'c5', date: ymd(2), name: 'Train to Mysuru', amount: 940, category: 'Travel' }, { id: 'c6', date: ymd(0), name: 'Vegetables', amount: 380, category: 'Food' },
+      ],
+    },
   };
 }
 

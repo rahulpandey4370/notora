@@ -19,8 +19,8 @@ assert.equal(habitBook({ ...doc({}), planner: undefined }, T).habits.length, 2);
 
 // Reaching the water target ticks the habit by itself.
 const water = (ml: number) => doc({}, { logTrackers: [{ id: 'w', name: 'Water', unit: 'ml', logs: [{ id: '1', date: T, value: ml }] }] });
-assert.equal(habitBook(water(2499), T).habits[0].doneToday, false);
-assert.equal(habitBook(water(2500), T).habits[0].doneToday, true);
+assert.equal(habitBook(water(2999), T).habits[0].doneToday, false);
+assert.equal(habitBook(water(3000), T).habits[0].doneToday, true);
 
 // Four days, a miss, a day: the streak is 1; covering the miss makes it 5, not 6.
 const missed = doc({ habits: [h], habitTicks: ticks(0, 2, 3, 4, 5) });

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { addDays } from './fitness';
 import { giftStatus } from './planner';
-import { habitBook, setWaterTarget, waterTargetMl, waterTargetOn, yearGoalProgress } from './planner-habits';
+import { habitBook, setGoals, setWaterTarget, waterTargetMl, waterTargetOn, yearGoalProgress } from './planner-habits';
 import { firstName, levelOf, openPlanner } from './planner-upgrade';
 import type { AppData, PlannerState } from './types';
 const T = '2026-12-27', back = (n: number) => addDays(T, -n);
@@ -52,6 +52,11 @@ assert.deepEqual([b.count(back(2)).due, b.count(back(1)), b.habits[0].streak], [
 // A habit added today over old data: its streak is the real run up to today, not every day it was ever done.
 const late = doc({ ...OLD, habits: [{ id: 'x', name: 'X', color: '#000', source: 'manual', since: T }], habitTicks: { [back(1)]: ['x'], [back(2)]: ['x'], [back(9)]: ['x'] } });
 assert.equal(habitBook(late, T).habits[0].streak, 2);
+assert.equal(habitBook(late, T).firstDay, T);
+
+// Changing the water goal from the settings page leaves past days on their old target too.
+const g0 = d.planner!, cut = setGoals({ ...g0, waterBefore: [] }, g0.goals.filter(g => g.kind !== 'water').concat({ id: 'n', kind: 'water', label: 'W', weeklyTarget: 28000 }), T);
+assert.deepEqual([waterTargetOn({ ...d, planner: cut }, back(1)), waterTargetOn({ ...d, planner: cut }, T)], [3000, 4000]);
 
 // Year goals read live numbers.
 const kg = d.planner!.yearGoals!.find(g => g.type === 'weight')!;

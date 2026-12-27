@@ -39,15 +39,18 @@ export const waterTargetMl = (data: AppData) => {
 };
 /** The target a past day was lived under. */
 export const waterTargetOn = (data: AppData, day: string) => data.planner?.waterBefore?.find(b => day < b.until)?.ml ?? waterTargetMl(data);
-/** Set the day's target. Earlier days keep the old one, so their ticks and streaks stay as they were. */
+/** Change the goals. If that moves the water target, earlier days keep the old one, so their ticks and streaks stay as they were. */
+export function setGoals(p: PlannerState, goals: PlannerState['goals'], today: string): PlannerState {
+  const water = (g: PlannerState['goals']) => g.find(x => x.kind === 'water'), ml = (g: PlannerState['goals']) => { const w = water(g)?.weeklyTarget; return w ? Math.round(w / 7) : WATER_ML; };
+  const old = water(p.goals), was = ml(p.goals), before = p.waterBefore ?? [];
+  return was === ml(goals) || before.some(b => b.until === today) ? { ...p, goals }
+    : { ...p, goals, waterBefore: [...before, { until: today, ml: was, weekly: old?.weeklyTarget, monthly: old?.monthlyTarget }] };
+}
+/** Set the day's water target. */
 export function setWaterTarget(p: PlannerState, ml: number, today: string): PlannerState {
-  const old = p.goals.find(g => g.kind === 'water'), was = old?.weeklyTarget ? Math.round(old.weeklyTarget / 7) : WATER_ML;
-  if (was === ml) return p;
-  const to = { weeklyTarget: ml * 7, monthlyTarget: ml * 30 }, before = p.waterBefore ?? [];
-  return {
-    ...p, goals: old ? p.goals.map(g => (g === old ? { ...g, ...to } : g)) : [...p.goals, { id: 'goal-water', kind: 'water', label: 'Water intake', ...to }],
-    waterBefore: before.some(b => b.until === today) ? before : [...before, { until: today, ml: was, weekly: old?.weeklyTarget, monthly: old?.monthlyTarget }],
-  };
+  const old = p.goals.find(g => g.kind === 'water'), to = { weeklyTarget: ml * 7, monthlyTarget: ml * 30 };
+  if ((old?.weeklyTarget ? Math.round(old.weeklyTarget / 7) : WATER_ML) === ml) return p;
+  return setGoals(p, old ? p.goals.map(g => (g === old ? { ...g, ...to } : g)) : [...p.goals, { id: 'goal-water', kind: 'water', label: 'Water intake', ...to }], today);
 }
 /** The starter habits: only ones this document already has data for, plus water. */
 export function defaultHabits(data: AppData): PlannerHabit[] {
@@ -136,7 +139,7 @@ export function habitBook(data: AppData, today: string): HabitBook {
   const all = habitsOf(data).map(habit => ({ habit, done: doneDays(data, habit) }));
   const floor = addDays(today, -730);
   let firstDay = today;
-  for (const { done } of all) for (const d of done) if (d && d < firstDay && d >= floor) firstDay = d;
+  for (const { done, habit } of all) for (const d of done) if (d && d < firstDay && d >= floor && d >= (habit.since ?? '')) firstDay = d;
 
   const count = (day: string) => {
     let done = 0, due = 0;
@@ -165,7 +168,7 @@ export function habitBook(data: AppData, today: string): HabitBook {
 
   const habits = all.filter(x => live(x.habit, today)).map(({ habit, done }): HabitView => {
     let streak = done.has(today) ? 1 : 0;
-    for (let d = addDays(today, -1); d >= firstDay; d = addDays(d, -1)) {
+    for (let d = addDays(today, -1); d >= floor; d = addDays(d, -1)) {
       if (done.has(d)) streak++; else if (!rest.has(d) && (d < (habit.since ?? '') || dueOn(habit, d))) break;
     }
     const doneToday = done.has(today), target = habitTarget(data, habit), t = habitTracker(data, habit);

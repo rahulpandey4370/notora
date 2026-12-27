@@ -6,6 +6,7 @@ import type { AppData, PlannerGoal, PlannerGoalKind } from '@/lib/types';
 import { format } from 'date-fns';
 import { addDays } from '@/lib/fitness';
 import { monthEnd, monthKeyOf, weekKeyOf } from '@/lib/planner';
+import { setGoals } from '@/lib/planner-habits';
 import { openPlanner } from '@/lib/planner-upgrade';
 
 const KINDS: { id: PlannerGoalKind; label: string; unit: string }[] = [
@@ -48,7 +49,7 @@ export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataC
   const addGoal = () => {
     if (!weekly && !monthly) return;
     const goal: PlannerGoal = { id: uuidv4(), kind, label: label.trim() || (KINDS.find(k => k.id === kind)?.label ?? kind), weeklyTarget: num(weekly), monthlyTarget: num(monthly), ...(kind === 'tracker' || kind === 'water' ? { trackerId: trackerId || undefined } : {}) };
-    save({ goals: [...planner.goals, goal] });
+    save(setGoals(planner, [...planner.goals, goal], today));
     setLabel(''); setWeekly(''); setMonthly('');
   };
   const addGift = () => {
@@ -68,7 +69,7 @@ export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataC
             <li key={g.id} className="f-row flex items-center gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate font-medium">{g.label}</span>
               <span className="f-muted tabular-nums">{g.weeklyTarget != null && `wk ${g.weeklyTarget}`}{g.weeklyTarget != null && g.monthlyTarget != null && ' · '}{g.monthlyTarget != null && `mo ${g.monthlyTarget}`}</span>
-              <button type="button" className="f-pill px-2 py-1 text-xs" aria-label={`Remove goal ${g.label}`} onClick={() => save({ goals: planner.goals.filter(x => x.id !== g.id) })}><Trash2 className="h-3.5 w-3.5" aria-hidden /></button>
+              <button type="button" className="f-pill px-2 py-1 text-xs" aria-label={`Remove goal ${g.label}`} onClick={() => save(setGoals(planner, planner.goals.filter(x => x.id !== g.id), today))}><Trash2 className="h-3.5 w-3.5" aria-hidden /></button>
             </li>
           ))}
           {!planner.goals.length && <li className="f-muted text-sm">No goals yet — add one below.</li>}

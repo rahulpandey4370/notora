@@ -1,91 +1,120 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
-import { Check, Flame, Moon, Plus, X } from 'lucide-react';
+import { Check, Flame, Moon, Plus, Sparkles, X, Zap } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
-import type { HabitSource } from '@/lib/types';
+import type { HabitSource, PlannerHabit } from '@/lib/types';
 import { addDays } from '@/lib/fitness';
-import { COLORS, DAYS_PER_PASS, HABIT_UNIT, HABIT_XP, MAX_PASSES, coverDay, habitsOf, toggleHabit, tone, type HabitView } from '@/lib/planner-habits';
+import { COLORS, DAYS_PER_PASS, HABIT_UNIT, MAX_PASSES, coverDay, habitsOf, patchDay, toggleHabit, tone, type HabitView } from '@/lib/planner-habits';
 import type { Ctx } from './ctx';
-import { Card, Flower, RingBar, Roll, Title, WAVE } from './bits';
+import { Card, Confetti, RingBar, Roll, Seg, Title, WAVE } from './bits';
+import { dowOf, logWater } from '@/lib/planner';
+import { IDEAS, habitIcon } from './icons';
+import { DayPicker } from './Supplements';
 
 const SOURCES: { id: HabitSource; label: string }[] = [
   { id: 'manual', label: 'I tick it myself' }, { id: 'water', label: 'Water target reached' }, { id: 'supplements', label: 'All supplements taken' }, { id: 'steps', label: 'Steps' },
-  { id: 'gym', label: 'A workout logged' }, { id: 'journal', label: 'A journal entry written' }, { id: 'sleep', label: 'Hours slept' }, { id: 'tracker', label: 'Any log tracker' },
+  { id: 'gym', label: 'A workout logged' }, { id: 'journal', label: 'A journal entry written' }, { id: 'sleep', label: 'Hours slept' }, { id: 'pages', label: 'Pages read' }, { id: 'focus', label: 'Focus minutes' }, { id: 'tracker', label: 'Any log tracker' },
 ];
 const n = (v: number) => (Math.round(v * 10) / 10).toLocaleString();
+const PARTS = [['morning', 'Morning'], [undefined, 'Any time'], ['evening', 'Evening']] as const;
 
-function Tile({ view, onTick, onRemove, editing }: { view: HabitView; onTick: () => void; onRemove: () => void; editing: boolean }) {
-  const { doneToday, value, target, streak } = view, habit = { ...view.habit, color: tone(view.habit.color) };
-  const [xp, setXp] = useState(0);
+/** What a tap does: tick a by-hand habit, or do the next bit of one that counts itself. */
+type Act = { hint: string; run: () => void };
+
+function Tile({ view, act, ctx, onRemove, editing }: { view: HabitView; act: Act; ctx: Ctx; onRemove: () => void; editing: boolean }) {
+  const { habit, doneToday, value, target, streak, done } = view, color = tone(habit.color), Icon = habitIcon(habit);
+  const [cheer, setCheer] = useState(0), was = useRef(doneToday);
+  useEffect(() => { if (doneToday && !was.current) setCheer(c => c + 1); was.current = doneToday; }, [doneToday]);
   const manual = habit.source === 'manual', p = doneToday ? 1 : Math.min(.96, target ? value / target : 0);
-  const status = doneToday ? 'Done' : target > 1 || habit.source === 'supplements' ? `${n(value)} / ${n(target)} ${HABIT_UNIT[habit.source] ?? ''}` : 'Not yet';
-  const body = (
-    <>
-      <span className="pl-liquid" style={{ '--p': .06 + p * .94 } as React.CSSProperties} aria-hidden>
-        <svg viewBox="0 -10 400 280" preserveAspectRatio="none" className="h-full w-full"><g className="pl-wave" style={{ animationPlayState: doneToday ? 'paused' : undefined }}><path d={WAVE} fill={habit.color} opacity={doneToday ? .5 : .34} /></g></svg>
-      </span>
-      <span className="relative flex items-center gap-2">
-        <RingBar pct={p} size={42} stroke={4} color={habit.color}>{doneToday
-          ? <motion.span initial={{ scale: 0, rotate: -60 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 13 }} className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ background: habit.color }}><Check className="h-4 w-4" strokeWidth={3.4} aria-hidden /></motion.span>
-          : <span className="text-[11px] font-bold tabular-nums">{Math.round(p * 100)}%</span>}</RingBar>
-        <span className="flex items-center gap-1 text-lg font-bold"><Flame className="h-4 w-4" aria-hidden /><Roll value={streak} /><span className="sr-only"> day streak</span></span>
-      </span>
-      <Flower bloom={p} color={habit.color} className="absolute bottom-0 right-1.5 h-[76px] w-[52px]" />
-      <span className="relative mt-auto block max-w-[72%]"><span className="block font-semibold leading-tight">{habit.name}</span><span className="block text-sm opacity-75">{status}</span></span>
-      <AnimatePresence>{xp > 0 && <motion.span key={xp} className="absolute right-4 top-14 text-sm font-bold" initial={{ opacity: 0, y: 12 }} animate={{ opacity: [0, 1, 1, 0], y: -30 }} transition={{ duration: 1.3 }}>+{HABIT_XP} XP</motion.span>}</AnimatePresence>
-    </>
-  );
-  const cls = 'relative isolate flex h-[152px] w-full flex-col overflow-hidden rounded-3xl p-3.5 text-left';
-  const style = { background: `color-mix(in srgb, ${habit.color} 15%, var(--f-card))` };
+  const off = !!habit.days?.length && !habit.days.includes(dowOf(ctx.today)) && !doneToday;
+  const status = doneToday ? 'Done' : off ? 'Rest day' : !manual && (target > 1 || habit.source === 'supplements') ? `${n(value)} of ${n(target)} ${HABIT_UNIT[habit.source] ?? ''}`.trim() : act.hint;
   return (
     <motion.li layout className="relative" initial={{ opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .8 }}>
-      {manual
-        ? <motion.button type="button" whileTap={{ scale: .96 }} aria-pressed={doneToday} aria-label={`${habit.name}, ${status}, ${streak} day streak`} className={cls} style={style} onClick={() => { if (!doneToday) setXp(x => x + 1); onTick(); }}>{body}</motion.button>
-        : <div className={cls} style={style}>{body}</div>}
+      <motion.button type="button" whileTap={{ scale: .96 }} aria-pressed={manual ? doneToday : undefined} aria-label={`${habit.name}, ${status}, ${streak} day streak${manual ? '' : `. ${act.hint}`}`} title={act.hint} className="pl-tile" data-done={doneToday} style={{ '--c': color } as React.CSSProperties} onClick={act.run}>
+        {!doneToday && p > 0 && <span className="pl-liquid -z-10" style={{ '--p': .06 + p * .94 } as React.CSSProperties} aria-hidden><svg viewBox="0 -10 400 280" preserveAspectRatio="none" className="h-full w-full"><g className="pl-wave"><path d={WAVE} fill={color} opacity=".3" /></g></svg></span>}
+        <span className="flex w-full items-start justify-between">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[13px]" style={{ background: doneToday ? 'rgb(255 255 255 / .6)' : `color-mix(in srgb, ${color} 24%, var(--f-card))`, color: doneToday ? '#101a2b' : `color-mix(in srgb, ${color} 75%, var(--f-ink))` }}><Icon className="h-5 w-5" aria-hidden /></span>
+          {!editing && (doneToday
+            ? <motion.span initial={{ scale: 0, rotate: -60 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 13 }} className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#101a2b]"><Check className="h-4 w-4" strokeWidth={3.4} aria-hidden /></motion.span>
+            : manual ? <span className="h-8 w-8 rounded-full border-2" style={{ borderColor: `color-mix(in srgb, ${color} 60%, transparent)` }} aria-hidden />
+              : <RingBar pct={p} size={32} stroke={4} color={color}><Zap className="h-3.5 w-3.5" style={{ color }} aria-hidden /></RingBar>)}
+        </span>
+        <span className="mt-auto block font-semibold leading-tight">{habit.name}</span>
+        <span className="mt-0.5 block truncate text-xs opacity-75">{status}</span>
+        <span className="mt-2 flex items-center justify-between text-xs font-semibold"><span className="flex items-center gap-1"><Flame className="h-3.5 w-3.5" aria-hidden /><Roll value={streak} /></span>
+          <span className="flex gap-1" aria-hidden>{Array.from({ length: 7 }, (_, i) => addDays(ctx.today, i - 6)).map(d => <i key={d} className="h-1.5 w-1.5 rounded-full" style={{ background: doneToday ? '#101a2b' : color, opacity: done.has(d) ? 1 : .24 }} />)}</span></span>
+      </motion.button>
+      {cheer > 0 && doneToday && <Confetti key={cheer} count={16} />}
       {editing && <button type="button" onClick={onRemove} aria-label={`Remove habit ${habit.name}`} className="f-icon-btn pl-mini absolute right-1 top-1 z-10"><X className="h-4 w-4" aria-hidden /></button>}
     </motion.li>
   );
 }
 
-/** Habits that tick themselves from what you log, and the streak that a rest pass can save. */
+/** Habits by part of the day. Most tick themselves; a tap on those does the next bit (pours a glass, adds pages). */
 export function Habits({ ctx }: { ctx: Ctx }) {
-  const { book, planner, data, today, save, onDataChange } = ctx;
-  const [editing, setEditing] = useState(false), [adding, setAdding] = useState(false);
-  const [name, setName] = useState(''), [source, setSource] = useState<HabitSource>('manual'), [target, setTarget] = useState(''), [trackerId, setTrackerId] = useState('');
-  const done = book.habits.filter(h => h.doneToday).length;
-  const numeric = source === 'steps' || source === 'sleep' || source === 'tracker';
+  const { book, planner, data, today, save, onDataChange, go } = ctx, router = useRouter();
+  const [editing, setEditing] = useState(false), [adding, setAdding] = useState(false), [show, setShow] = useState<'all' | 'todo' | 'done'>('all');
+  const [name, setName] = useState(''), [source, setSource] = useState<HabitSource>('manual'), [target, setTarget] = useState(''), [trackerId, setTrackerId] = useState(''), [part, setPart] = useState<'' | 'morning' | 'evening'>(''), [days, setDays] = useState<number[]>([]);
+  const c = book.count(today), numeric = ['steps', 'sleep', 'tracker', 'pages', 'focus'].includes(source);
+  const all = habitsOf(data), have = new Set(all.filter(h => !h.removedOn).map(h => h.name.toLowerCase()));
+  const put = (h: Omit<PlannerHabit, 'id' | 'color' | 'since'>) => save({ habits: [...all, { ...h, id: uuidv4(), color: COLORS[all.length % COLORS.length], since: today }] });
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || (source === 'tracker' && !trackerId)) return;
-    const all = habitsOf(data), goal = Number(target);
-    save({ habits: [...all, { id: uuidv4(), name: name.trim(), color: COLORS[all.length % COLORS.length], source, since: today, ...(source === 'tracker' ? { trackerId } : {}), ...(numeric && goal > 0 ? { target: goal } : {}) }] });
-    setName(''); setTarget(''); setSource('manual'); setAdding(false);
+    const goal = Number(target);
+    put({ name: name.trim(), source, ...(part ? { part } : {}), ...(days.length && days.length < 7 ? { days: [...days].sort() } : {}), ...(source === 'tracker' ? { trackerId } : {}), ...(numeric && goal > 0 ? { target: goal } : {}) });
+    setName(''); setTarget(''); setSource('manual'); setDays([]); setPart('');
   };
+  const act = (v: HabitView): Act => {
+    const d = planner.days?.[today];
+    switch (v.habit.source) {
+      case 'manual': return { hint: 'Tap when done', run: () => onDataChange(toggleHabit(data, planner, v.habit.id, today)) };
+      case 'water': return { hint: 'Tap to pour a glass', run: () => onDataChange(logWater(data, planner.glassMl ?? 250, today, uuidv4)) };
+      case 'pages': return { hint: 'Tap to add 5 pages', run: () => save(patchDay(planner, today, { pages: (d?.pages ?? 0) + 5 })) };
+      case 'focus': return { hint: 'Open the focus timer', run: () => go('health', 'Focus') };
+      case 'supplements': return { hint: 'Open your supplements', run: () => go('today', 'Supplements') };
+      case 'steps': return { hint: 'See your steps', run: () => go('health', 'Steps') };
+      case 'sleep': return { hint: 'See your sleep', run: () => go('health', 'Sleep') };
+      case 'gym': return { hint: 'Log a workout', run: () => go('health', 'Workouts') };
+      case 'journal': return { hint: 'Open the journal', run: () => router.push(`${ctx.base}/journal`) };
+      default: return { hint: 'Open your logs', run: () => router.push(`${ctx.base}/logs`) };
+    }
+  };
+  const seen = book.habits.filter(v => show === 'all' || (show === 'done') === v.doneToday);
 
   return (
     <Card label="Habits">
-      <Title hint={`${done} of ${book.habits.length} done. Water, steps and other logged habits tick themselves.`}
+      <Title icon={Sparkles} color="#e0905a" hint={`${c.done} of ${c.due} done today`}
         right={<button type="button" className="f-pill pl-mini px-3 text-sm" aria-pressed={editing} onClick={() => setEditing(e => !e)}>{editing ? 'Done' : 'Edit'}</button>}>Habits</Title>
-      <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
-        <AnimatePresence mode="popLayout" initial={false}>
-          {book.habits.map(v => <Tile key={v.habit.id} view={v} editing={editing} onTick={() => onDataChange(toggleHabit(data, planner, v.habit.id, today))}
-            onRemove={() => save({ habits: habitsOf(data).map(h => (h.id === v.habit.id ? { ...h, removedOn: today } : h)) })} />)}
-        </AnimatePresence>
-        <li><button type="button" aria-expanded={adding} onClick={() => setAdding(a => !a)} className="f-muted flex h-[152px] w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-[var(--f-line)] text-sm font-semibold hover:border-[var(--f-accent)]"><Plus className="h-5 w-5" aria-hidden />New habit</button></li>
-      </ul>
+      <Seg id="habits" label="Show" className="mt-4" value={show} onChange={setShow} options={[['all', 'All'], ['todo', 'To do'], ['done', 'Done']]} />
+      {PARTS.map(([id, label]) => { const list = seen.filter(v => v.habit.part === id); return !list.length ? null : (
+        <section key={label} aria-label={label}>
+          <h3 className="f-muted mb-2 mt-4 text-sm font-semibold">{label}</h3>
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
+            <AnimatePresence mode="popLayout" initial={false}>{list.map(v => <Tile key={v.habit.id} view={v} act={act(v)} ctx={ctx} editing={editing} onRemove={() => save({ habits: all.map(h => (h.id === v.habit.id ? { ...h, removedOn: today } : h)) })} />)}</AnimatePresence>
+          </ul>
+        </section>); })}
+      {!seen.length && <p className="f-muted mt-4 text-sm">{show === 'todo' ? 'Nothing left. Enjoy the rest of the day.' : show === 'done' ? 'Nothing yet. Start with the smallest one.' : 'Add your first habit below.'}</p>}
+      <button type="button" aria-expanded={adding} onClick={() => setAdding(a => !a)} className="f-muted mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--f-line)] text-sm font-semibold hover:border-[var(--f-accent)]"><Plus className={`h-4 w-4 transition-transform ${adding ? 'rotate-45' : ''}`} aria-hidden />{adding ? 'Close' : 'Add a habit'}</button>
       <AnimatePresence>
         {adding && (
-          <motion.form onSubmit={add} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-            <div className="grid gap-2 p-1 pt-4 sm:grid-cols-2">
-              <input className="f-input" autoFocus placeholder="Habit, e.g. Phone down by 10" aria-label="Habit name" value={name} onChange={e => setName(e.target.value)} />
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+            <p className="f-muted pt-4 text-sm">Tap one to add it, or write your own.</p>
+            {IDEAS.map(g => { const list = g.list.filter(i => !have.has(i.name.toLowerCase()) && (i.source === 'manual' || !all.some(h => h.source === i.source && !h.removedOn))); return list.length > 0 && (
+              <div key={g.group} className="mt-3 flex flex-wrap items-center gap-2"><b className="w-16 text-sm max-sm:w-full">{g.group}</b>{list.map(i => { const Icon = habitIcon({ ...i, id: '', color: '' }); return <button key={i.name} type="button" className="f-chip" onClick={() => put(i)}><Icon className="h-3.5 w-3.5" aria-hidden />{i.name}</button>; })}</div>); })}
+            <form onSubmit={add} className="grid gap-2 p-1 pt-5 sm:grid-cols-2">
+              <input className="f-input" placeholder="Your own habit" aria-label="Habit name" value={name} onChange={e => setName(e.target.value)} />
               <select className="f-input" aria-label="How it gets ticked" value={source} onChange={e => setSource(e.target.value as HabitSource)}>{SOURCES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
               {source === 'tracker' && <select className="f-input" aria-label="Tracker" value={trackerId} onChange={e => setTrackerId(e.target.value)}><option value="">Pick a tracker</option>{data.logTrackers.map(t => <option key={t.id} value={t.id}>{t.name} ({t.unit})</option>)}</select>}
               {numeric && <input className="f-input" inputMode="decimal" placeholder="Daily target (optional)" aria-label="Daily target" value={target} onChange={e => setTarget(e.target.value)} />}
+              <select className="f-input" aria-label="Part of the day" value={part} onChange={e => setPart(e.target.value as typeof part)}><option value="">Any time</option><option value="morning">Morning</option><option value="evening">Evening</option></select>
+              <DayPicker value={days} onChange={setDays} />
               <button className="f-pill f-pill-primary sm:col-span-2" disabled={!name.trim() || (source === 'tracker' && !trackerId)}>Add habit</button>
-            </div>
-          </motion.form>
+            </form>
+          </motion.div>
         )}
       </AnimatePresence>
     </Card>

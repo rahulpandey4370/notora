@@ -317,12 +317,18 @@ export interface PlannerEvent {
 }
 
 /** Where a habit's tick comes from. Everything but 'manual' is worked out from logged data. */
-export type HabitSource = 'manual' | 'water' | 'supplements' | 'steps' | 'gym' | 'journal' | 'sleep' | 'tracker';
+export type HabitSource = 'manual' | 'water' | 'supplements' | 'steps' | 'gym' | 'journal' | 'sleep' | 'tracker' | 'pages' | 'focus';
 export interface PlannerHabit {
   id: string; name: string; color: string; source: HabitSource;
   /** Source 'tracker' only. */
   trackerId?: string;
   target?: number;
+  /** Part of the day it belongs to. Unset = any time. */
+  part?: 'morning' | 'evening';
+  /** Icon name (components/planner/icons.tsx). Unset = the source's own. */
+  icon?: string;
+  /** Weekdays it is due (0 = Monday); doing it on another day still counts. Unset = every day. */
+  days?: number[];
   /** First day it counts (yyyy-MM-dd). Unset (the starter habits) = as far back as the data goes. */
   since?: string;
   /** Removed from this day on; earlier days keep it, so history doesn't change. */
@@ -340,7 +346,8 @@ export interface PlannerSupplement {
 /** A year goal: milestones to tick, an amount to add up, or days a habit was done. */
 export interface PlannerYearGoal {
   id: string; title: string; area?: string; color: string; due?: string;
-  type: 'milestones' | 'amount' | 'habit';
+  /** 'books' counts books finished; 'weight' runs from `current` (where it started) to `target`. Both read live data. */
+  type: 'milestones' | 'amount' | 'habit' | 'books' | 'weight';
   milestones?: { id: string; text: string; done: boolean }[];
   current?: number; target?: number; unit?: string;
   habitId?: string;
@@ -351,14 +358,43 @@ export interface PlannerYearGoal {
 export interface PlannerDay {
   mood?: number; energy?: number; line?: string; focusMin?: number; pages?: number;
   top3?: { text: string; done: boolean }[];
+  /** When the evening wrap-up was done (ISO). */
+  closedAt?: string;
 }
 export interface PlannerReview { proud?: string; heavy?: string; differently?: string; next?: string[]; mood?: number; closedAt?: string }
 /** Something you're staying off: days since, with the best run so far. */
 export interface PlannerSince { id: string; name: string; since: string; best: number }
 export interface MapNode { id: string; text: string; children: MapNode[] }
+export interface MoneyEntry { id: string; date: string; name: string; amount: number; /** Set for spending; unset = money in. */ category?: string }
+export interface PlannerMoney {
+  jar: { name: string; goal: number; saved: number };
+  budgets: { name: string; limit: number }[];
+  entries: MoneyEntry[];
+  noSpend: string[];
+}
+/** Something on the vision board. x and y are the middle, in % of the board; later items sit on top. */
+export interface BoardItem {
+  id: string; kind: 'photo' | 'note' | 'word' | 'tape' | 'sticker' | 'scene';
+  x: number; y: number; rot: number; size: number;
+  text?: string; color?: string;
+  /** Photos: the path in the private photo store. The picture itself is never saved here. */
+  path?: string;
+}
+/** A month's close: one word, what to keep and leave, three things to begin. */
+export interface PlannerReset { word?: string; keep?: string; leave?: string; begin?: string[]; closedAt?: string }
 export interface PlannerFocusMap { title: string; areas: MapNode[] }
 
 export interface PlannerState {
+  /** Set once lib/planner-upgrade has added that version's starting content. */
+  v?: number;
+  /** Water targets that applied before a change, so past days keep the one they were lived under. */
+  waterBefore?: { until: string; ml: number; weekly?: number; monthly?: number }[];
+  money?: PlannerMoney;
+  board?: BoardItem[];
+  /** Monthly resets by yyyy-MM. */
+  resets?: Record<string, PlannerReset>;
+  /** Pins the scene to a part of the day; unset follows the clock. */
+  sky?: 'dawn' | 'day' | 'dusk' | 'night';
   goals: PlannerGoal[]; gifts: PlannerGift[]; books: PlannerBook[]; events?: PlannerEvent[];
   habits?: PlannerHabit[];
   /** Hand-ticked habit ids per day. */

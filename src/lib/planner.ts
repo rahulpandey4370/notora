@@ -2,7 +2,7 @@
 // Pure; checked by `npx tsx src/lib/planner.check.ts`. Dates are 'yyyy-MM-dd'.
 import { addDays } from '@/lib/fitness';
 import { doneOn, tasksOn } from '@/lib/task-status';
-import type { AppData, PlannerBook, PlannerEvent, PlannerGoal, PlannerGoalKind, PlannerGift, PlannerState } from '@/lib/types';
+import type { AppData, PlannerBook, PlannerEvent, PlannerGoal, PlannerGoalKind, PlannerGift } from '@/lib/types';
 
 export const PLANNER_YEAR = 2027;
 
@@ -25,13 +25,10 @@ export const periodDays = (period: PlannerGift['period'], key: string): string[]
   return out;
 };
 
-/** Planner slice with defaults when a document predates the Planner. Callers save only on edit. */
-export function ensurePlanner(data: AppData): { data: AppData; planner: PlannerState } {
-  if (data.planner) return { data, planner: data.planner };
-  return { data, planner: { goals: defaultGoals(), gifts: [], books: [], events: [] } };
-}
+/** The day's water when nobody has set another target. */
+export const WATER_ML = 3000;
 export const defaultGoals = (): PlannerGoal[] => [
-  { id: 'goal-water', kind: 'water', label: 'Water intake', weeklyTarget: 10500, monthlyTarget: 42000 },
+  { id: 'goal-water', kind: 'water', label: 'Water intake', weeklyTarget: WATER_ML * 7, monthlyTarget: WATER_ML * 30 },
   { id: 'goal-gym', kind: 'gym', label: 'Gym sessions', weeklyTarget: 3, monthlyTarget: 12 },
   { id: 'goal-tasks', kind: 'tasks', label: 'Tasks done', weeklyTarget: 80, monthlyTarget: 80 },
   { id: 'goal-books', kind: 'books', label: 'Books finished', weeklyTarget: 1, monthlyTarget: 2 },
@@ -108,7 +105,8 @@ export type GoalProgress = { goal: PlannerGoal; value: number; target?: number; 
 export function goalProgressFor(data: AppData, goal: PlannerGoal, period: 'week' | 'month', key: string): GoalProgress {
   const from = period === 'week' ? key : `${key}-01`;
   const value = goalValue(data, goal, from, periodEnd(period, key));
-  const target = period === 'week' ? goal.weeklyTarget : goal.monthlyTarget;
+  const before = goal.kind === 'water' ? data.planner?.waterBefore?.find(b => periodEnd(period, key) < b.until) : undefined;
+  const target = period === 'week' ? before?.weekly ?? goal.weeklyTarget : before?.monthly ?? goal.monthlyTarget;
   return { goal, value, target, pct: goalProgress(value, target, goal.kind), met: goalMet(value, target, goal.kind) };
 }
 

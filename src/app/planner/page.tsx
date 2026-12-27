@@ -8,6 +8,7 @@ import { pageGate } from '@/lib/page-gate';
 import LoadFailed from '@/components/notora/LoadFailed';
 import { Skeleton } from '@/components/ui/skeleton';
 import AppLayout from '@/components/notora/AppLayout';
+import { firstName } from '@/lib/planner-upgrade';
 import { PlannerPage } from '@/components/planner/PlannerPage';
 
 /** Same data wiring as the Logs page: the signed-in user's data, or the showcase's demo data (kept in memory only). */
@@ -44,7 +45,7 @@ export default function PlannerRoute({ showcase = false }: { showcase?: boolean 
   }
   return (
     <AppLayout data={data}>
-      <PlannerPage data={data} onDataChange={handleDataChange} base={showcase ? '/showcase' : ''} />
+      <PlannerPage data={data} onDataChange={handleDataChange} name={firstName(user.username)} base={showcase ? '/showcase' : ''} />
     </AppLayout>
   );
 }

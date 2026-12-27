@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Minus, Plus } from 'lucide-react';
+import { Droplets, Minus, Plus } from 'lucide-react';
 import { Card, Confetti, Roll, Title, WAVE, useRugged } from './bits';
 
 const TOP = 46, BOTTOM = 206, SPAN = BOTTOM - TOP;
 const litres = (ml: number) => `${(ml / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} L`;
 
 /** Water as a glass you fill: pour a glass, take one back, or drag the water line. Full glass = the day's target. */
-export function WaterGlass({ today, target, glassMl, onSet, onGlass }: { today: number; target: number; glassMl: number; onSet: (ml: number) => void; onGlass: (ml: number) => void }) {
+export function WaterGlass({ today, target, glassMl, onSet, onGlass, onTarget }: { today: number; target: number; glassMl: number; onSet: (ml: number) => void; onTarget: (ml: number) => void; onGlass: (ml: number) => void }) {
   const svg = useRef<SVGSVGElement>(null), rugged = useRugged();
   const body = rugged ? 'M66 22 V33 Q38 38 38 64 V194 Q38 208 52 208 H148 Q162 208 162 194 V64 Q162 38 134 33 V22' : 'M34 28 L46 198 Q47 208 57 208 H143 Q153 208 154 198 L166 28';
   const rim = rugged ? '#8896a2' : 'color-mix(in srgb, #7cb6dc 60%, var(--f-card))';
@@ -41,9 +41,9 @@ export function WaterGlass({ today, target, glassMl, onSet, onGlass }: { today: 
 
   return (
     <Card label="Water" className="relative overflow-hidden">
-      <Title hint={<><b className="text-[var(--f-ink)]">{glasses}</b> of {needed} glasses, {litres(shown)}</>} right={<span className="text-2xl font-bold text-[#2f86c4] dark:text-[#7cc4f2]"><Roll value={`${Math.round((shown / target) * 100)}%`} /></span>}>Water</Title>
+      <Title icon={Droplets} color="#3b9ed8" hint={<><b className="text-[var(--f-ink)]">{glasses}</b> of {needed} glasses, {litres(shown)} of {litres(target)}</>} right={<span className="text-2xl font-bold text-[#2f86c4] dark:text-[#7cc4f2]"><Roll value={`${Math.round((shown / target) * 100)}%`} /></span>}>Water</Title>
 
-      <div className="relative mx-auto mt-2 w-full max-w-[250px]">
+      <div className="relative mx-auto mt-2 w-full max-w-[210px]">
         <svg ref={svg} viewBox="0 0 200 230" className="w-full overflow-visible">
           <defs>
             <clipPath id="pl-glass"><path d={`${body}Z`} /></clipPath>
@@ -102,8 +102,11 @@ export function WaterGlass({ today, target, glassMl, onSet, onGlass }: { today: 
         <button type="button" className="f-pill pl-mini px-0" aria-label={`Take back ${glassMl} ml`} onClick={() => nudge(-glassMl)} disabled={!today}><Minus className="h-4 w-4" aria-hidden /></button>
         <motion.button type="button" whileTap={{ scale: .97 }} className="f-pill flex-1 !border-transparent !bg-[#2673b0] !text-white" onClick={add}><Plus className="h-4 w-4" aria-hidden />Pour a glass</motion.button>
       </div>
-      <label className="f-muted mt-3 flex items-center gap-3 text-xs font-semibold"><span className="w-24 shrink-0 tabular-nums">Glass: {size} ml</span>
-        <input type="range" min={100} max={600} step={25} value={size} onChange={e => setSize(Number(e.target.value))} onPointerUp={() => size !== glassMl && onGlass(size)} onKeyUp={() => size !== glassMl && onGlass(size)} className="h-6 min-w-0 flex-1 accent-[#2f7fc0]" />
+      <div className="f-muted mt-3 flex items-center gap-2 text-xs font-semibold"><span className="flex-1">Daily goal: <b className="text-[var(--f-ink)]">{litres(target)}</b></span>
+        <button type="button" className="f-icon-btn pl-mini" aria-label="Lower the goal by a quarter litre" disabled={target <= 1000} onClick={() => onTarget(target - 250)}><Minus className="h-3.5 w-3.5" aria-hidden /></button>
+        <button type="button" className="f-icon-btn pl-mini" aria-label="Raise the goal by a quarter litre" disabled={target >= 6000} onClick={() => onTarget(target + 250)}><Plus className="h-3.5 w-3.5" aria-hidden /></button></div>
+      <label className="f-muted mt-1 flex items-center gap-3 text-xs font-semibold"><span className="w-24 shrink-0 tabular-nums">Glass: {size} ml</span>
+        <input type="range" min={100} max={600} step={25} value={size} onChange={e => setSize(Number(e.target.value))} onPointerUp={() => size !== glassMl && onGlass(size)} onKeyUp={() => size !== glassMl && onGlass(size)} className="h-6 min-w-0 flex-1 accent-[#3b9ed8]" />
       </label>
     </Card>
   );

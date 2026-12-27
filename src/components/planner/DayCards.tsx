@@ -1,40 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Minus, Pause, Play, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, CalendarOff, HeartPulse, Pause, PenLine, Play, Timer, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
-import { addDays, findTracker, fmtSleep, valueOn } from '@/lib/fitness';
-import { nextMark, patchDay, setSleep, sinceDays, sleepIsSynced, slipped } from '@/lib/planner-habits';
+import { addDays } from '@/lib/fitness';
+import { nextMark, patchDay, sinceDays, slipped } from '@/lib/planner-habits';
 import type { Ctx } from './ctx';
 import { FACES, Card, Confetti, Face, RingBar, Roll, SavedText, Title } from './bits';
 
-const letter = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' });
 const last7 = (today: string) => Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-
-function Bars({ ctx, value, goal, color, label }: { ctx: Ctx; value: (d: string) => number; goal: number; color: string; label: string }) {
-  const days = last7(ctx.today), max = Math.max(goal * 1.15, ...days.map(value));
-  return (
-    <div className="relative mt-3 flex h-20 gap-1.5" role="img" aria-label={label}>
-      <span className="absolute inset-x-0 border-t border-dashed border-[var(--f-sec)] opacity-60" style={{ bottom: `calc(${(goal / max) * 60}px + 18px)` }} aria-hidden />
-      {days.map(d => <span key={d} className="flex flex-1 flex-col justify-end text-center"><motion.span className="block rounded-md" style={{ background: color, opacity: d === ctx.today ? 1 : .45 }} initial={{ height: 0 }} animate={{ height: Math.max(3, (value(d) / max) * 60) }} transition={{ type: 'spring', stiffness: 170, damping: 17 }} /><span className="f-muted h-[18px] text-[11px]">{letter(d)}</span></span>)}
-    </div>
-  );
-}
-
-export function Sleep({ ctx }: { ctx: Ctx }) {
-  const { data, today, onDataChange } = ctx;
-  const t = findTracker(data, 'sleep'), of = (d: string) => valueOn(t, d) ?? 0, h = of(today), synced = sleepIsSynced(data, today);
-  const nights = last7(today).map(of).filter(Boolean), avg = nights.length ? nights.reduce((a, b) => a + b, 0) / nights.length : null;
-  const step = (by: number) => onDataChange(setSleep(data, (h || (by > 0 ? 7 : 0)) + (h ? by : 0), today, uuidv4));
-  return (
-    <Card label="Sleep">
-      <Title hint={avg == null ? 'How long did you sleep?' : `7-night average ${fmtSleep(avg)}`}>Sleep</Title>
-      <div className="mt-2 flex items-center justify-between"><p className="text-3xl font-bold">{h ? <Roll value={fmtSleep(h)} /> : '—'}</p>
-        {synced ? <span className="f-muted text-xs">From Fitbit</span> : <span className="flex gap-1.5"><button type="button" className="f-icon-btn pl-mini" aria-label="15 minutes less" disabled={!h} onClick={() => step(-.25)}><Minus className="h-4 w-4" aria-hidden /></button><button type="button" className="f-icon-btn pl-mini" aria-label="15 minutes more" onClick={() => step(.25)}><Plus className="h-4 w-4" aria-hidden /></button></span>}</div>
-      <Bars ctx={ctx} value={of} goal={t?.goal ?? 8} color="var(--f-sleep)" label="Sleep over the last seven nights" />
-    </Card>
-  );
-}
 
 /** Focus timer. The start time is saved, so it keeps counting through a reload. */
 export function Focus({ ctx }: { ctx: Ctx }) {
@@ -48,7 +22,7 @@ export function Focus({ ctx }: { ctx: Ctx }) {
   const stop = () => save({ days: add(Math.min(240, Math.round(secs / 60))).days, focusStartedAt: undefined });
   return (
     <Card label="Focus">
-      <Title hint="Two hours is a good day.">Focus</Title>
+      <Title icon={Timer} color="#e8604f" hint="Two hours is a good day.">Focus</Title>
       <div className="mt-3 flex items-center gap-4">
         <RingBar pct={(done + secs / 60) / 120} size={104} stroke={10} color="var(--f-coral)"><span className="block text-center">{started ? <b className="text-lg tabular-nums">{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</b> : <b className="text-2xl"><Roll value={done} /></b>}<span className="f-muted block text-xs">{started ? 'running' : 'min'}</span></span></RingBar>
         <div className="min-w-0 flex-1 space-y-2">
@@ -66,7 +40,7 @@ export function Reading({ ctx }: { ctx: Ctx }) {
   const book = planner.books.find(b => b.status === 'reading');
   return (
     <Card label="Reading">
-      <Title hint={book ? book.title : 'Add a book under 2027'}>Reading</Title>
+      <Title icon={BookOpen} color="#9b7fe0" hint={book ? book.title : 'Add a book on the Year page'}>Reading</Title>
       <p className="mt-2 text-3xl font-bold"><Roll value={pages} /> <span className="f-muted text-sm font-normal">of {goal} pages</span></p>
       <div className="relative mt-3 flex h-12 items-end gap-[3px] border-b-4 border-[#8a6446]" aria-hidden>
         {Array.from({ length: 20 }, (_, i) => { const on = i < Math.round((pages / goal) * 20); return <motion.span key={i} className="flex-1 rounded-t-[3px]" style={{ height: `${62 + ((i * 37) % 38)}%`, background: ['#9b7fe0', '#e0905a', '#4caf7d', '#3b9ed8', '#e07a98'][i % 5] }} initial={false} animate={{ opacity: on ? 1 : .14, y: on ? 0 : 3, rotate: on && i % 7 === 3 ? 4 : 0 }} transition={{ type: 'spring', stiffness: 260, damping: 15, delay: on ? (i % 5) * .03 : 0 }} />; })}
@@ -82,7 +56,7 @@ export function CheckIn({ ctx }: { ctx: Ctx }) {
   const { planner, today, save } = ctx, d = planner.days?.[today] ?? {};
   return (
     <Card label="Check-in">
-      <Title>Check-in</Title>
+      <Title icon={HeartPulse} color="#e07a98" hint="How are you right now?">Check-in</Title>
       <p className="f-muted mt-2 text-sm">Mood{d.mood ? `: ${FACES[d.mood - 1]}` : ''}</p>
       <div className="flex justify-between" role="radiogroup" aria-label="Mood">{FACES.map((f, i) => <motion.button key={f} type="button" role="radio" aria-checked={d.mood === i + 1} aria-label={f} whileTap={{ scale: .8 }} animate={{ scale: d.mood === i + 1 ? 1.15 : 1 }} className="pl-mini flex items-center justify-center" onClick={() => save(patchDay(planner, today, { mood: d.mood === i + 1 ? undefined : i + 1 }))}><Face level={i + 1} on={!d.mood || d.mood === i + 1} /></motion.button>)}</div>
       <p className="f-muted mt-3 text-sm">Energy{d.energy ? `: ${ENERGY[d.energy - 1]}` : ''}</p>
@@ -96,7 +70,7 @@ export function OneLine({ ctx }: { ctx: Ctx }) {
   const old = Object.entries(planner.days ?? {}).filter(([d, x]) => d < today && x.line).sort(([a], [b]) => b.localeCompare(a)).slice(0, 3);
   return (
     <Card label="One line a day">
-      <Title hint="What is worth remembering about today?">One line a day</Title>
+      <Title icon={PenLine} color="#d8a93a" hint="What is worth remembering about today?">One line a day</Title>
       <SavedText rows={2} className="pl-ruled pl-hand mt-3 block" aria-label="One line about today" placeholder="Rain on the roof…" value={planner.days?.[today]?.line ?? ''} onSave={line => save(patchDay(planner, today, { line: line.trim() || undefined }))} />
       <ul className="mt-3 space-y-1">{old.map(([d, x]) => <li key={d} className="flex gap-3 text-sm"><span className="f-muted w-12 shrink-0 pt-1 text-xs">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span><span className="pl-hand">{x.line}</span></li>)}</ul>
     </Card>
@@ -109,7 +83,7 @@ export function DaysSince({ ctx }: { ctx: Ctx }) {
   const [name, setName] = useState('');
   return (
     <Card label="Days since">
-      <Title hint="Things you’re leaving behind.">Days since</Title>
+      <Title icon={CalendarOff} color="#3fb3a8" hint="Things you’re leaving behind.">Days since</Title>
       <ul className="mt-2"><AnimatePresence initial={false}>{list.map(s => {
         const n = sinceDays(s, today), mark = nextMark(n), best = Math.max(n, s.best);
         return (

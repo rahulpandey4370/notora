@@ -7,6 +7,9 @@ import { doneOn, taskDay, tasksOn } from '@/lib/task-status';
 import type { AppData, HabitSource, LogTracker, Mood, PlannerDay, PlannerHabit, PlannerSince, PlannerState, PlannerSupplement, PlannerYearGoal, SupplementSlot } from '@/lib/types';
 
 export const HABIT_XP = 10;
+export const BONUS_DOSE_XP = 5;
+/** Habits that tick themselves, and optional doses, earn XP from this day on. Hand ticks are paid when ticked. */
+export const XP_FROM = '2027-01-01';
 export const MAX_PASSES = 3;
 export const DAYS_PER_PASS = 7;
 export const COLORS = ['#3b9ed8', '#4caf7d', '#e0905a', '#9b7fe0', '#e07a98', '#d8a93a', '#3fb3a8', '#7c93c9'];
@@ -18,9 +21,19 @@ export const SLOTS: { id: SupplementSlot; label: string }[] = [
 
 const live = (x: { since?: string; removedOn?: string }, day: string) => (!x.since || day >= x.since) && (!x.removedOn || day < x.removedOn);
 
+/** The settings a day was lived under. */
+export const ruleOn = <T extends { before?: ({ until: string } & Partial<Omit<T, 'before'>>)[] }>(x: T, day: string): Partial<T> => (x.before?.find(b => day < b.until) ?? x) as Partial<T>;
+
 // --- Supplements ------------------------------------------------------------------------------
 export const dueSupplements = (p: PlannerState | undefined, day: string): PlannerSupplement[] =>
   (p?.supplements ?? []).filter(s => live(s, day) && (!s.days?.length || s.days.includes(dowOf(day))));
+/** The ones that have to be taken for the day to be complete. */
+export const requiredSupplements = (p: PlannerState | undefined, day: string) => dueSupplements(p, day).filter(s => !ruleOn(s, day).optional);
+/** Make a supplement optional or required from today; earlier days keep what they were. */
+export function setOptional(s: PlannerSupplement, optional: boolean, today: string): PlannerSupplement {
+  const before = s.before ?? [];
+  return { ...s, optional, before: before.some(b => b.until === today) ? before : [...before, { until: today, optional: !!s.optional }] };
+}
 export const takenOn = (p: PlannerState | undefined, day: string, id: string) => !!p?.supplementLog?.[day]?.includes(id);
 /** Take a dose, or take it back. The stock count follows, and never goes below 0. */
 export function toggleDose(p: PlannerState, id: string, day: string): PlannerState {
@@ -71,8 +84,9 @@ const habitTracker = (data: AppData, h: PlannerHabit): LogTracker | undefined =>
         : h.source === 'tracker' ? data.logTrackers.find(t => t.id === h.trackerId) : undefined;
 
 /** The number a habit needs in a day; 1 for yes/no habits. */
-export function habitTarget(data: AppData, h: PlannerHabit): number {
-  if (h.target) return h.target;
+export function habitTarget(data: AppData, h: PlannerHabit, day?: string): number {
+  const own = day ? ruleOn(h, day).target : h.target;
+  if (own) return own;
   if (h.source === 'water') return waterTargetMl(data);
   if (h.source === 'steps') return habitTracker(data, h)?.goal ?? 8000;
   if (h.source === 'sleep') return 7;
@@ -98,27 +112,58 @@ function doneDays(data: AppData, h: PlannerHabit): Set<string> {
       for (const [d, x] of Object.entries(data.fitnessDays ?? {})) if (x.activities?.length) out.add(d);
       for (const [d, x] of Object.entries(data.fitbitWorkouts ?? {})) if (x.length) out.add(d);
       break;
+    case 'food': // meals, or a day total typed or synced into the calorie tracker
+      for (const [d, x] of Object.entries(data.fitnessDays ?? {})) if (x.meals?.length) out.add(d);
+      for (const l of findTracker(data, 'intake')?.logs ?? []) if (l.value > 0) out.add(l.date);
+      break;
     case 'supplements':
-      for (const d of Object.keys(p?.supplementLog ?? {})) { const due = dueSupplements(p, d); if (due.length && due.every(s => takenOn(p, d, s.id))) out.add(d); }
+      for (const d of Object.keys(p?.supplementLog ?? {})) { const due = requiredSupplements(p, d); if (due.length && due.every(s => takenOn(p, d, s.id))) out.add(d); }
       break;
     case 'pages': case 'focus':
-      for (const [d, x] of Object.entries(p?.days ?? {})) if ((x[DAY_FIELD[h.source]] ?? 0) >= habitTarget(data, h)) out.add(d);
+      for (const [d, x] of Object.entries(p?.days ?? {})) if ((x[DAY_FIELD[h.source]] ?? 0) >= habitTarget(data, h, d)) out.add(d);
       break;
     default: {
-      const sums = new Map<string, number>(), target = habitTarget(data, h);
+      const sums = new Map<string, number>();
       for (const l of habitTracker(data, h)?.logs ?? []) sums.set(l.date, (sums.get(l.date) ?? 0) + l.value);
-      for (const [d, v] of sums) if (v >= (h.source === 'water' && !h.target ? waterTargetOn(data, d) : target)) out.add(d);
+      for (const [d, v] of sums) if (v >= (h.source === 'water' && !ruleOn(h, d).target ? waterTargetOn(data, d) : habitTarget(data, h, d))) out.add(d);
     }
   }
   return out;
 }
 
-export type HabitView = { habit: PlannerHabit; done: Set<string>; streak: number; doneToday: boolean; value: number; target: number };
+const doneBetween = (done: Set<string>, from: string, until: string) => { let n = 0; for (let d = from; d < until; d = addDays(d, 1)) if (done.has(d)) n++; return n; };
+
+/** Is the habit asked for on this day at all? Fixed weekdays, a weekly count not yet met, or an interval that has run out. */
+export function wantedOn(h: PlannerHabit, day: string, done: Set<string>): boolean {
+  const r = ruleOn(h, day);
+  if (r.every) return !doneBetween(done, addDays(day, 1 - r.every), day);
+  if (r.perWeek) return doneBetween(done, weekKeyOf(day), day) < r.perWeek;
+  return !r.days?.length || r.days.includes(dowOf(day));
+}
+/** Must it be done today to keep up? A weekly count only asks once the days left are no more than the times left. */
+function owedOn(h: PlannerHabit, day: string, done: Set<string>): boolean {
+  const r = ruleOn(h, day);
+  if (!r.perWeek || r.every) return wantedOn(h, day, done);
+  const monday = weekKeyOf(day), changed = h.before?.filter(b => b.until <= day).at(-1)?.until, start = [h.since ?? '', changed ?? ''].sort()[1];
+  // A week it joined (or changed) part way through asks for that much less.
+  const skip = start > monday ? daysBetween(monday, start) : 0, need = r.perWeek - skip - doneBetween(done, monday, day);
+  return need > 0 && 7 - dowOf(day) <= need;
+}
+/** Change a habit from today: earlier days keep their schedule and target. */
+export function changeHabit(h: PlannerHabit, patch: Pick<PlannerHabit, 'name' | 'part' | 'days' | 'perWeek' | 'every' | 'target'>, today: string): PlannerHabit {
+  const rule = (x: typeof patch | PlannerHabit) => ({ days: x.days, perWeek: x.perWeek, every: x.every, target: x.target }), before = h.before ?? [];
+  const same = JSON.stringify(rule(h)) === JSON.stringify(rule(patch));
+  return { ...h, ...patch, ...(same || before.some(b => b.until === today) ? {} : { before: [...before, { until: today, ...rule(h) }] }) };
+}
+
+export type HabitView = { habit: PlannerHabit; done: Set<string>; streak: number; doneToday: boolean; value: number; target: number; weekDone: number };
 export type DayState = 'done' | 'rest' | 'missed' | 'today' | 'upcoming' | 'none';
 export type HabitBook = {
   habits: HabitView[];
   /** Every done day of a habit, removed ones included, so a goal keeps its count. */
   doneDays: (id: string) => string[];
+  /** The habits that count on a day, each done or not. */
+  on: (day: string) => { habit: PlannerHabit; done: boolean }[];
   /** Habits done and due on a day. */
   count: (day: string) => { done: number; due: number };
   state: (day: string) => DayState;
@@ -135,20 +180,17 @@ export type HabitBook = {
  */
 export function habitBook(data: AppData, today: string): HabitBook {
   const p = data.planner, rest = new Set(p?.restDays ?? []);
-  const dueOn = (h: PlannerHabit, day: string) => live(h, day) && (h.source !== 'supplements' || dueSupplements(p, day).length > 0) && (!h.days?.length || h.days.includes(dowOf(day)));
+  const dueOn = (h: PlannerHabit, day: string, done: Set<string>) => live(h, day) && (h.source !== 'supplements' || requiredSupplements(p, day).length > 0) && owedOn(h, day, done);
   const all = habitsOf(data).map(habit => ({ habit, done: doneDays(data, habit) }));
   const floor = addDays(today, -730);
   let firstDay = today;
   for (const { done, habit } of all) for (const d of done) if (d && d < firstDay && d >= floor && d >= (habit.since ?? '')) firstDay = d;
 
-  const count = (day: string) => {
-    let done = 0, due = 0;
-    for (const x of all) {
-      const did = x.done.has(day) && live(x.habit, day);
-      if (dueOn(x.habit, day) || (did && x.habit.days?.length)) { due++; if (did) done++; }
-    }
-    return { done, due };
-  };
+  const on = (day: string) => all.flatMap(x => {
+    const done = x.done.has(day) && live(x.habit, day);
+    return done || dueOn(x.habit, day, x.done) ? [{ habit: x.habit, done }] : [];
+  });
+  const count = (day: string) => { const list = on(day); return { done: list.filter(x => x.done).length, due: list.length }; };
   const kept = (day: string) => { const c = count(day); return c.due > 0 && c.done * 2 >= c.due; };
   const state = (day: string): DayState => {
     if (day > today) return 'upcoming';
@@ -169,16 +211,16 @@ export function habitBook(data: AppData, today: string): HabitBook {
   const habits = all.filter(x => live(x.habit, today)).map(({ habit, done }): HabitView => {
     let streak = done.has(today) ? 1 : 0;
     for (let d = addDays(today, -1); d >= floor; d = addDays(d, -1)) {
-      if (done.has(d)) streak++; else if (!rest.has(d) && (d < (habit.since ?? '') || dueOn(habit, d))) break;
+      if (done.has(d)) streak++; else if (!rest.has(d) && (d < (habit.since ?? '') || dueOn(habit, d, done))) break;
     }
     const doneToday = done.has(today), target = habitTarget(data, habit), t = habitTracker(data, habit);
-    const doses = dueSupplements(p, today);
+    const doses = requiredSupplements(p, today), weekDone = doneBetween(done, weekKeyOf(today), addDays(today, 1));
     return habit.source === 'supplements'
-      ? { habit, done, streak, doneToday, value: doses.filter(s => takenOn(p, today, s.id)).length, target: doses.length }
-      : { habit, done, streak, doneToday, target, value: habit.source === 'pages' || habit.source === 'focus' ? p?.days?.[today]?.[DAY_FIELD[habit.source]] ?? 0 : t ? t.logs.filter(l => l.date === today).reduce((s, l) => s + l.value, 0) : doneToday ? 1 : 0 };
+      ? { habit, done, streak, doneToday, weekDone, value: doses.filter(s => takenOn(p, today, s.id)).length, target: doses.length }
+      : { habit, done, streak, doneToday, weekDone, target, value: habit.source === 'pages' || habit.source === 'focus' ? p?.days?.[today]?.[DAY_FIELD[habit.source]] ?? 0 : t ? t.logs.filter(l => l.date === today).reduce((s, l) => s + l.value, 0) : doneToday ? 1 : 0 };
   });
   const daysOf = (id: string) => { const x = all.find(a => a.habit.id === id); return x ? [...x.done].filter(d => !x.habit.removedOn || d < x.habit.removedOn) : []; };
-  return { habits, doneDays: daysOf, count, state, streak: run, best, passes: Math.max(0, passes), towardsPass: run % DAYS_PER_PASS, firstDay };
+  return { habits, doneDays: daysOf, on, count, state, streak: run, best, passes: Math.max(0, passes), towardsPass: run % DAYS_PER_PASS, firstDay };
 }
 
 /** Tick or untick a by-hand habit, with its XP. */
@@ -194,11 +236,22 @@ export function toggleHabit(data: AppData, planner: PlannerState, id: string, da
 export const coverDay = (planner: PlannerState, book: HabitBook, day: string): PlannerState =>
   book.passes > 0 && book.state(day) === 'missed' ? { ...planner, restDays: [...(planner.restDays ?? []), day] } : planner;
 
-/** How far today has got: habits, tasks and doses together, 0-1. */
+/** XP worked out from logged data: habits that tick themselves, and optional doses. Removing a habit keeps what it earned. */
+export function bonusXp(data: AppData): number {
+  let xp = 0;
+  for (const h of habitsOf(data)) if (h.source !== 'manual') for (const d of doneDays(data, h)) if (d >= XP_FROM && live(h, d)) xp += HABIT_XP;
+  const mine = new Map((data.planner?.supplements ?? []).map(s => [s.id, s]));
+  for (const [d, ids] of Object.entries(data.planner?.supplementLog ?? {})) if (d >= XP_FROM) for (const id of ids) { const s = mine.get(id); if (s && ruleOn(s, d).optional) xp += BONUS_DOSE_XP; }
+  return xp;
+}
+export const totalXp = (data: AppData) => data.userStats.xp + bonusXp(data);
+
+/** How far today has got: habits, tasks and doses together, 0-1. Optional doses only add. */
 export function dayProgress(data: AppData, book: HabitBook, day: string): number {
-  const h = book.count(day), tasks = tasksOn(data.tasks, day), doses = dueSupplements(data.planner, day);
+  const h = book.count(day), tasks = tasksOn(data.tasks, day), doses = requiredSupplements(data.planner, day);
+  const extra = dueSupplements(data.planner, day).filter(s => !doses.includes(s) && takenOn(data.planner, day, s.id)).length;
   const due = h.due + tasks.length + doses.length;
-  return due ? (h.done + tasks.filter(t => doneOn(t, day)).length + doses.filter(s => takenOn(data.planner, day, s.id)).length) / due : 0;
+  return due ? Math.min(1, (h.done + tasks.filter(t => doneOn(t, day)).length + doses.filter(s => takenOn(data.planner, day, s.id)).length + extra) / due) : 0;
 }
 
 // --- Year goals -------------------------------------------------------------------------------

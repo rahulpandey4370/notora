@@ -29,7 +29,7 @@ export function Hero({ ctx }: { ctx: Ctx }) {
   const dayPct = dayProgress(data, book, today), c = book.count(today), past = pastOpen(data.tasks, now);
   const pulse = c.done + tasksOn(data.tasks, today).filter(t => doneOn(t, today)).length + (planner.supplementLog?.[today]?.length ?? 0);
   const sceneNow = planner.sky ? new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(seen), Math.round((seen % 1) * 60)) : now;
-  const at = SKIES.findIndex(s => s[0] === planner.sky), [, skyName, SkyIcon] = SKIES[at], lv = levelOf(data.userStats.xp);
+  const at = SKIES.findIndex(s => s[0] === planner.sky), [, skyName, SkyIcon] = SKIES[at], lv = levelOf(ctx.xp);
   const year = Number(today.slice(0, 4)), dayNo = daysBetween(`${year}-01-01`, today), yearPct = (dayNo + 1) / daysBetween(`${year}-01-01`, `${year + 1}-01-01`);
   const toGo = daysBetween(today, `${PLANNER_YEAR}-01-01`);
   const line = (rugged ? drive : motivate)(skyAt(hour, sun).part, { hour, pct: dayPct, kept: book.state(today) === 'done', streak: book.streak, habitsLeft: c.due - c.done, late: past.overdue.length + past.yesterday.length, word: planner.yearWord, day: dayNo });

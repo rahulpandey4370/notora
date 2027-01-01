@@ -14,7 +14,7 @@ import { fitSerif, handFont, ruggedFont } from '@/components/fit/font';
 import { levelOf, openPlanner } from '@/lib/planner-upgrade';
 import { TYPICAL_SUN, skyAt, sunTimes } from '@/lib/sky';
 import { goalProgressFor, monthKeyOf, setBookStatus, setWater, waterOn, weekKeyOf, PLANNER_YEAR } from '@/lib/planner';
-import { habitBook, setWaterTarget, waterTargetMl, tone, yearGoalProgress } from '@/lib/planner-habits';
+import { habitBook, totalXp, setWaterTarget, waterTargetMl, tone, yearGoalProgress } from '@/lib/planner-habits';
 import { addDays, valueOn } from '@/lib/fitness';
 import { series } from '@/lib/tracker-stats';
 import { pastOpen } from '@/lib/task-status';
@@ -79,12 +79,12 @@ export function PlannerPage({ data, onDataChange, name, base = '' }: { data: App
   // On a phone the row of pages scrolls: keep the open one in view.
   useEffect(() => { const row = frame.current?.querySelector<HTMLElement>('[aria-label="Planner pages"]'), on = row?.querySelector<HTMLElement>('[aria-selected="true"]'); if (row && on) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }, [tab]);
   const ctx = useMemo((): Ctx => {
-    const planner = openPlanner(data, today), d = { ...data, planner };
-    return { data: d, planner, today, now, name, demo: !!base, base, go, book: habitBook(d, today), onDataChange, save: (patch: Partial<PlannerState>) => onDataChange({ ...d, planner: { ...planner, ...patch } }) };
+    const planner = openPlanner(data, today, name), d = { ...data, planner };
+    return { data: d, planner, today, now, name, demo: !!base, base, go, book: habitBook(d, today), xp: totalXp(d), onDataChange, save: (patch: Partial<PlannerState>) => onDataChange({ ...d, planner: { ...planner, ...patch } }) };
   }, [data, today, now, onDataChange, name, base, go]);
   const { planner } = ctx, rugged = planner.theme === 'summit', page = PAGES.find(p => p.id === tab)!;
   const sun = (planner.place && sunTimes(planner.place, now)) || TYPICAL_SUN, sky = skyAt(sceneHour(now.getHours() + now.getMinutes() / 60, planner.sky, sun), sun, rugged).colors;
-  const sunday = now.getDay() === 0 && !planner.reviews?.[weekKeyOf(today)]?.closedAt, lv = levelOf(data.userStats.xp);
+  const sunday = now.getDay() === 0 && !planner.reviews?.[weekKeyOf(today)]?.closedAt, lv = levelOf(ctx.xp);
 
   const link = (p: (typeof PAGES)[number], side: boolean) => { const Icon = rugged && p.id === 'today' ? Mountain : p.icon, on = p.id === tab; return (
     <button key={p.id} type="button" role="tab" id={side ? `tab-${p.id}` : undefined} aria-selected={on} aria-controls="planner-panel" onClick={() => go(p.id)} className={`relative flex min-h-11 shrink-0 items-center gap-2.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${side ? 'w-full' : ''} ${on ? 'text-white dark:text-[#04201f]' : 'f-muted hover:text-[var(--f-ink)]'}`}>
@@ -103,7 +103,7 @@ export function PlannerPage({ data, onDataChange, name, base = '' }: { data: App
               <p className="fit-display px-3 pt-2 text-3xl">{PLANNER_YEAR}</p><p className="f-muted px-3 pb-3 text-sm">{planner.yearWord ?? 'Your year'}</p>
               <div role="tablist" aria-orientation="vertical" aria-label="Pages">{PAGES.map(p => link(p, true))}</div>
               <div className="mt-2 border-t border-[var(--f-line)] pt-2">{settings}</div>
-              <div className="mt-2 rounded-2xl bg-[var(--f-tint)] p-3"><p className="flex justify-between text-xs font-semibold"><span>Level {lv.level}</span><span className="f-muted">{data.userStats.xp.toLocaleString()} XP</span></p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--f-accent)_20%,transparent)]" role="img" aria-label={`${lv.need - lv.into} XP to level ${lv.level + 1}`}><motion.div className="h-full rounded-full bg-[var(--f-accent)]" initial={{ width: 0 }} animate={{ width: `${(lv.into / lv.need) * 100}%` }} transition={{ type: 'spring', stiffness: 80, damping: 18 }} /></div></div>
+              <div className="mt-2 rounded-2xl bg-[var(--f-tint)] p-3"><p className="flex justify-between text-xs font-semibold"><span>Level {lv.level}</span><span className="f-muted">{ctx.xp.toLocaleString()} XP</span></p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--f-accent)_20%,transparent)]" role="img" aria-label={`${lv.need - lv.into} XP to level ${lv.level + 1}`}><motion.div className="h-full rounded-full bg-[var(--f-accent)]" initial={{ width: 0 }} animate={{ width: `${(lv.into / lv.need) * 100}%` }} transition={{ type: 'spring', stiffness: 80, damping: 18 }} /></div></div>
             </nav>
           </aside>
           <div className="min-w-0 space-y-4">

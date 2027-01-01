@@ -5,7 +5,7 @@ import { Check, Pencil, Pill as PillIcon, Plus, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import type { PlannerSupplement, SupplementSlot } from '@/lib/types';
 import { addDays } from '@/lib/fitness';
-import { COLORS, SLOTS, dueSupplements, habitsOf, takenOn, toggleDose, tone } from '@/lib/planner-habits';
+import { COLORS, SLOTS, dueSupplements, habitsOf, requiredSupplements, setOptional, takenOn, toggleDose, tone } from '@/lib/planner-habits';
 import type { Ctx } from './ctx';
 import { Card, Confetti, SavedText, Title } from './bits';
 
@@ -32,12 +32,14 @@ export function Supplements({ ctx }: { ctx: Ctx }) {
   const [cheer, setCheer] = useState(0);
   const mine = (planner.supplements ?? []).filter(s => !s.removedOn);
   const due = dueSupplements(planner, today);
-  const taken = due.filter(s => takenOn(planner, today, s.id));
-  const full = due.length > 0 && taken.length === due.length;
+  const required = requiredSupplements(planner, today);
+  const taken = required.filter(s => takenOn(planner, today, s.id));
+  const extra = due.filter(s => s.optional && takenOn(planner, today, s.id)).length;
+  const full = required.length > 0 && taken.length === required.length;
   const low = mine.filter(s => s.stock != null && s.stock <= 5);
 
   const toggle = (s: PlannerSupplement) => {
-    if (!takenOn(planner, today, s.id) && taken.length + 1 === due.length) setCheer(c => c + 1);
+    if (!s.optional && !takenOn(planner, today, s.id) && taken.length + 1 === required.length) setCheer(c => c + 1);
     onDataChange({ ...data, planner: toggleDose(planner, s.id, today) });
   };
   const add = (s: Omit<PlannerSupplement, 'id' | 'since' | 'color'>) => {
@@ -51,15 +53,15 @@ export function Supplements({ ctx }: { ctx: Ctx }) {
 
   return (
     <Card label="Supplements" className="relative">
-      <Title icon={PillIcon} color="#e07a98" hint={due.length ? `${taken.length} of ${due.length} taken today` : mine.length ? 'Nothing due today' : 'Add what you take and when.'}
+      <Title icon={PillIcon} color="#e07a98" hint={due.length ? `${taken.length} of ${required.length} taken today${extra ? `, +${extra} bonus` : ''}` : mine.length ? 'Nothing due today' : 'Add what you take and when.'}
         right={<button type="button" className="f-pill pl-mini px-3 text-sm" aria-expanded={editing} onClick={() => setEditing(e => !e)}>{editing ? 'Done' : <><Pencil className="h-3.5 w-3.5" aria-hidden />Edit</>}</button>}>Supplements</Title>
 
       <LayoutGroup id="supplements">
         {due.length > 0 && (
-          <div className="pl-tray relative mt-4 grid grid-cols-4 gap-1.5 rounded-2xl border border-[var(--f-line)] bg-[var(--f-tint)] p-1.5" role="img" aria-label={`Today's tray: ${taken.length} of ${due.length} doses in`}>
+          <div className="pl-tray relative mt-4 grid grid-cols-4 gap-1.5 rounded-2xl border border-[var(--f-line)] bg-[var(--f-tint)] p-1.5" role="img" aria-label={`Today's tray: ${taken.length} of ${required.length} required doses in`}>
             {SLOTS.map(slot => (
               <div key={slot.id} className="flex min-h-[86px] flex-col items-center justify-end gap-1 rounded-xl bg-[var(--f-card)] px-1 pb-1.5 shadow-[inset_0_2px_6px_rgb(0_0_0/.07)]">
-                {taken.filter(s => s.slot === slot.id).map(s => <Pill key={s.id} id={s.id} name={s.name} color={tone(s.color)} />)}
+                {due.filter(s => s.slot === slot.id && takenOn(planner, today, s.id)).map(s => <Pill key={s.id} id={s.id} name={s.name} color={tone(s.color)} />)}
                 <span className="f-muted text-[11px] font-semibold">{slot.label}</span>
               </div>
             ))}
@@ -78,7 +80,7 @@ export function Supplements({ ctx }: { ctx: Ctx }) {
                   <span className="flex h-7 w-11 items-center justify-center">
                     {on ? <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }} className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ background: tone(s.color) }}><Check className="h-4 w-4" strokeWidth={3} aria-hidden /></motion.span> : <Pill id={s.id} name={s.name} color={tone(s.color)} />}
                   </span>
-                  <span className={`min-w-0 flex-1 truncate font-semibold ${on ? 'f-muted line-through' : ''}`}>{s.name}{s.dose && <span className="f-muted ml-2 text-sm font-normal">{s.dose}</span>}</span>
+                  <span className={`min-w-0 flex-1 truncate font-semibold ${on ? 'f-muted line-through' : ''}`}>{s.name}{s.dose && <span className="f-muted ml-2 text-sm font-normal">{s.dose}</span>}{s.optional && <span className="f-muted ml-2 text-xs font-normal">optional</span>}</span>
                   <span className="f-muted text-xs">{SLOTS.find(x => x.id === s.slot)!.label}</span>
                 </button>
               </li>
@@ -91,7 +93,7 @@ export function Supplements({ ctx }: { ctx: Ctx }) {
       {mine.length > 0 && (
         <div className="mt-3 flex justify-between gap-1" role="img" aria-label="Last seven days of supplements">
           {Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map(d => {
-            const list = dueSupplements(planner, d), n = list.filter(s => takenOn(planner, d, s.id)).length, pct = list.length ? n / list.length : 0;
+            const list = requiredSupplements(planner, d), n = list.filter(s => takenOn(planner, d, s.id)).length, pct = list.length ? n / list.length : 0;
             return <span key={d} className="flex flex-1 flex-col items-center gap-1"><span className="relative h-9 w-4 overflow-hidden rounded-full bg-[var(--f-tint)] ring-1 ring-[var(--f-line)]"><motion.span className="absolute inset-x-0 bottom-0 rounded-full bg-[var(--f-accent)]" initial={{ height: 0 }} animate={{ height: `${pct * 100}%` }} transition={{ type: 'spring', stiffness: 90, damping: 14 }} /></span><span className="f-muted text-[11px]">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></span>;
           })}
         </div>
@@ -106,6 +108,7 @@ export function Supplements({ ctx }: { ctx: Ctx }) {
               <select className="f-input !w-auto !py-1 text-sm" aria-label={`${s.name}: time of day`} value={s.slot} onChange={e => save({ supplements: planner.supplements!.map(x => (x.id === s.id ? { ...x, slot: e.target.value as SupplementSlot } : x)) })}>{SLOTS.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
               <label className="f-muted flex items-center gap-1 text-xs">Left<input className="f-input !w-20 !py-1 text-sm" inputMode="numeric" defaultValue={s.stock ?? ''} placeholder="—" aria-label={`${s.name}: doses left`}
                 onBlur={e => { const n = e.target.value.trim() === '' ? undefined : Math.max(0, Math.round(Number(e.target.value))); if (!Number.isNaN(n) && n !== s.stock) save({ supplements: planner.supplements!.map(x => (x.id === s.id ? { ...x, stock: n } : x)) }); }} /></label>
+              <label className="f-muted flex items-center gap-1 text-xs"><input type="checkbox" checked={!!s.optional} onChange={e => save({ supplements: planner.supplements!.map(x => (x.id === s.id ? setOptional(x, e.target.checked, today) : x)) })} />Optional</label>
               <button type="button" className="f-icon-btn pl-mini" aria-label={`Remove ${s.name}`} onClick={() => save({ supplements: planner.supplements!.map(x => (x.id === s.id ? { ...x, removedOn: today } : x)) })}><Trash2 className="h-4 w-4" aria-hidden /></button>
             </div>
           ))}
@@ -119,19 +122,20 @@ export function Supplements({ ctx }: { ctx: Ctx }) {
 function AddForm({ onAdd }: { onAdd: (s: Omit<PlannerSupplement, 'id' | 'since' | 'color'>) => void }) {
   const [name, setName] = useState(''), [dose, setDose] = useState(''), [stock, setStock] = useState('');
   const [slot, setSlot] = useState<SupplementSlot>('morning');
-  const [days, setDays] = useState<number[]>([]);
+  const [days, setDays] = useState<number[]>([]), [optional, setOptionalNew] = useState(false);
   return (
     <form className="mt-2 grid grid-cols-2 gap-2" onSubmit={e => {
       e.preventDefault(); if (!name.trim()) return;
       const left = stock.trim() === '' ? NaN : Math.max(0, Math.round(Number(stock)));
-      onAdd({ name: name.trim(), dose: dose.trim() || undefined, slot, ...(days.length && days.length < 7 ? { days: [...days].sort() } : {}), ...(Number.isNaN(left) ? {} : { stock: left }) });
-      setName(''); setDose(''); setStock(''); setDays([]);
+      onAdd({ name: name.trim(), dose: dose.trim() || undefined, slot, ...(optional ? { optional } : {}), ...(days.length && days.length < 7 ? { days: [...days].sort() } : {}), ...(Number.isNaN(left) ? {} : { stock: left }) });
+      setName(''); setDose(''); setStock(''); setDays([]); setOptionalNew(false);
     }}>
       <input className="f-input col-span-2" placeholder="Name" aria-label="Supplement name" value={name} onChange={e => setName(e.target.value)} />
       <input className="f-input" placeholder="Dose (optional)" aria-label="Dose" value={dose} onChange={e => setDose(e.target.value)} />
       <input className="f-input" placeholder="Doses left (optional)" aria-label="Doses left" inputMode="numeric" value={stock} onChange={e => setStock(e.target.value)} />
       <select className="f-input" aria-label="Time of day" value={slot} onChange={e => setSlot(e.target.value as SupplementSlot)}>{SLOTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
       <DayPicker value={days} onChange={setDays} />
+      <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={optional} onChange={e => setOptionalNew(e.target.checked)} />Optional, counts as a bonus</label>
       <button className="f-pill f-pill-primary col-span-2" disabled={!name.trim()}><Plus className="h-4 w-4" aria-hidden />Add supplement</button>
     </form>
   );

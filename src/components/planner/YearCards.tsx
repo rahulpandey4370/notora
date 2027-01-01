@@ -5,7 +5,7 @@ import { addDays } from '@/lib/fitness';
 import { PLANNER_YEAR, periodDays } from '@/lib/planner';
 import { moodOn } from '@/lib/planner-habits';
 import type { Ctx } from './ctx';
-import { Compass, Grip } from 'lucide-react';
+import { Check, Compass, Grip, X } from 'lucide-react';
 import { Card, FACES, Seg, Title } from './bits';
 
 const MOOD = ['#b9b4d6', '#8fb4d9', '#e3c56f', '#6fb57b', '#f0956a'];
@@ -13,7 +13,7 @@ const MOOD = ['#b9b4d6', '#8fb4d9', '#e3c56f', '#6fb57b', '#f0956a'];
 export function YearDots({ ctx }: { ctx: Ctx }) {
   const { book, today, data, planner } = ctx, thisYear = today.slice(0, 4);
   const [year, setYear] = useState(thisYear), [by, setBy] = useState<'habits' | 'mood'>('habits'), [day, setDay] = useState(today);
-  const years = [...new Set([thisYear, String(PLANNER_YEAR)])].sort();
+  const years = [...new Set([book.firstDay.slice(0, 4), thisYear, String(PLANNER_YEAR)])].sort();
   const months = useMemo(() => Array.from({ length: 12 }, (_, m) => periodDays('month', `${year}-${String(m + 1).padStart(2, '0')}`).map(d => { const c = book.count(d), known = d >= book.firstDay && d <= today; return { d, rest: book.state(d) === 'rest', level: known && c.due ? c.done / c.due : 0, mood: moodOn(data, d) }; })), [book, data, today, year]);
   const active = months.flat().filter(c => (by === 'mood' ? c.mood : c.level)).length;
   const c = book.count(day), mood = moodOn(data, day), line = planner.days?.[day]?.line, open = day >= book.firstDay && day <= today;
@@ -28,6 +28,8 @@ export function YearDots({ ctx }: { ctx: Ctx }) {
             <button key={x.d} type="button" tabIndex={x.d === day ? 0 : -1} aria-label={x.d} aria-pressed={x.d === day} onClick={() => setDay(x.d)} onKeyDown={e => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by) { e.preventDefault(); const n = addDays(x.d, by); setDay(n); (e.currentTarget.closest('section')?.querySelector(`[aria-label="${n}"]`) as HTMLElement | null)?.focus(); } }} className="flex aspect-square items-center justify-center p-[8%]"><span className={`block h-full max-h-5 w-full max-w-5 rounded-full transition-transform hover:scale-125 ${x.d === today ? 'ring-2 ring-[var(--f-coral)]' : x.d === day ? 'ring-2 ring-[var(--f-ink)]' : ''}`} style={{ background: color ?? 'color-mix(in srgb, var(--f-ink) 10%, transparent)' }} /></button>); })}</span>
         </motion.div>))}</div>
       <p className="mt-4 rounded-2xl bg-[var(--f-tint)] px-4 py-3 text-sm" aria-live="polite"><b>{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</b> {open ? `${c.done} of ${c.due} habits${mood ? `, felt ${FACES[mood - 1].toLowerCase()}` : ''}.` : day > today ? 'Still to come.' : 'Nothing logged.'} {line && <span className="pl-hand">{line}</span>}</p>
+      {open && <ul aria-label="Habits that day" className="mt-2 grid gap-x-4 gap-y-1 px-4 text-sm sm:grid-cols-2">{book.on(day).map(({ habit, done }) => (
+        <li key={habit.id} className="flex items-center gap-2">{done ? <Check className="h-4 w-4 shrink-0 text-[var(--f-accent)]" strokeWidth={3} aria-hidden /> : <X className="f-muted h-4 w-4 shrink-0" aria-hidden />}<span className={done ? '' : 'f-muted'}>{habit.name}</span><span className="sr-only">{done ? 'done' : 'not done'}</span></li>))}</ul>}
     </Card>
   );
 }

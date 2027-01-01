@@ -1,7 +1,7 @@
 // Run: npx tsx src/lib/planner-habits.check.ts
 import assert from 'node:assert/strict';
 import { addDays } from './fitness';
-import { habitBook, dayProgress, moodOn, nextMark, reviewWeek, setSleep, slipped, toggleDose, toggleHabit, coverDay, weekNumbers, yearGoalProgress } from './planner-habits';
+import { habitBook, dayProgress, moodOn, nextMark, reviewWeek, setSleep, slipped, toggleDose, toggleHabit, coverDay, weekNumbers, yearGoalProgress, BONUS_DOSE_XP, HABIT_XP, bonusXp, changeHabit } from './planner-habits';
 import type { AppData, PlannerState } from './types';
 const T = '2026-12-26';
 const back = (n: number) => addDays(T, -n);
@@ -82,4 +82,33 @@ assert.equal(reviewWeek(undefined, '2026-12-27'), '2026-12-21', 'Sunday reviews 
 assert.equal(reviewWeek(undefined, '2026-12-28'), '2026-12-21', 'Monday still offers last week');
 assert.equal(nextMark(6), 7); assert.equal(nextMark(400), 730);
 assert.deepEqual(slipped({ id: 'a', name: 'No sugar', since: back(13), best: 9 }, T), { id: 'a', name: 'No sugar', since: T, best: 13 });
+const trace = habitBook(doc({ habits: [h, { ...h, id: 'i', name: 'Other' }], habitTicks: ticks(1) }), T).on(back(1));
+assert.deepEqual(trace.map(x => [x.habit.id, x.done]), [['h', true], ['i', false]], 'a day lists each habit, done or not');
+// Four a week on any days. Mon 4 Jan 2027 starts the week.
+const w = { ...h, id: 'w', perWeek: 4, since: '2027-01-04' };
+const week = (...ds: number[]) => habitBook(doc({ habits: [w], habitTicks: Object.fromEntries(ds.map(n => [`2027-01-${String(n).padStart(2, '0')}`, ['w']])) }), '2027-01-11');
+const states = (b: ReturnType<typeof week>) => [4, 5, 6, 7, 8, 9, 10].map(n => b.state(`2027-01-${String(n).padStart(2, '0')}`));
+assert.ok(!states(week(5, 7, 9, 10)).includes('missed'), 'any four days keep the week');
+assert.equal(week(5, 7, 9, 10).habits[0].streak, 4);
+assert.equal(states(week(5, 7)).filter(s => s === 'missed').length, 2);
+
+// Every third day, counted from the last time.
+const p3 = habitBook(doc({ habits: [{ ...w, perWeek: undefined, every: 3 }], habitTicks: { '2027-01-04': ['w'] } }), '2027-01-08');
+assert.deepEqual([5, 6, 7, 8].map(n => p3.count(`2027-01-0${n}`).due), [0, 0, 1, 1]);
+
+// An edit leaves earlier days as they were.
+const daily = doc({ habits: [h], habitTicks: ticks(1, 2, 4) });
+const changed = doc({ habits: [changeHabit(h, { name: 'New', days: [0] }, T)], habitTicks: ticks(1, 2, 4) });
+for (const n of [1, 2, 3, 4]) assert.deepEqual([habitBook(changed, T).state(back(n)), habitBook(changed, T).count(back(n))], [habitBook(daily, T).state(back(n)), habitBook(daily, T).count(back(n))]);
+
+// Optional doses are not asked for, and pay a bonus. Logged habits pay from XP_FROM only.
+const need = { ...sup, id: 'c', since: '2027-01-01' }, opt = { ...need, id: 'o', optional: true };
+const sh = { id: 's', name: 'Supplements', color: '#000', source: 'supplements' as const };
+const taken = doc({ habits: [sh], supplements: [need, opt], supplementLog: { '2027-01-01': ['c'], '2026-12-31': ['c'] } });
+assert.equal(habitBook(taken, '2027-01-01').habits[0].doneToday, true);
+assert.equal(bonusXp(taken), HABIT_XP);
+assert.equal(bonusXp(doc({ ...taken.planner!, supplementLog: { '2027-01-01': ['c', 'o'] } })), HABIT_XP + BONUS_DOSE_XP);
+// Logging food ticks the calorie habit.
+const ate = doc({ habits: [{ id: 'f', name: 'Calories', color: '#000', source: 'food' }] }, { fitnessDays: { [T]: { meals: [{ id: 'm', name: 'Eggs', kcal: 200, proteinG: 12 }], activities: [] } } });
+assert.deepEqual([habitBook(ate, T).habits[0].doneToday, habitBook(ate, back(1)).habits[0].doneToday], [true, false]);
 console.log('planner-habits: ok');

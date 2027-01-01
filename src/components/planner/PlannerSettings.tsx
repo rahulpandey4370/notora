@@ -7,7 +7,8 @@ import { format } from 'date-fns';
 import { addDays } from '@/lib/fitness';
 import { monthEnd, monthKeyOf, weekKeyOf } from '@/lib/planner';
 import { setGoals } from '@/lib/planner-habits';
-import { openPlanner } from '@/lib/planner-upgrade';
+import { useAuth } from '@/hooks/use-auth';
+import { firstName, openPlanner } from '@/lib/planner-upgrade';
 
 const KINDS: { id: PlannerGoalKind; label: string; unit: string }[] = [
   { id: 'water', label: 'Water intake', unit: 'ml' },
@@ -26,7 +27,8 @@ const num = (v: string) => { const n = Number(v); return v === '' || Number.isNa
 
 /** Planner goals and gifts — set here on the Profile page; the Planner page reads them. */
 export function PlannerSettings({ data, onDataChange }: { data: AppData; onDataChange: (d: AppData) => void }) {
-  const today = format(new Date(), 'yyyy-MM-dd'), planner = openPlanner(data, today);
+  const { user } = useAuth();
+  const today = format(new Date(), 'yyyy-MM-dd'), planner = openPlanner(data, today, firstName(user?.username));
   const save = (plannerPatch: Partial<typeof planner>) =>
     onDataChange({ ...data, planner: { ...planner, ...plannerPatch } });
 

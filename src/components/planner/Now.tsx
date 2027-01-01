@@ -5,9 +5,9 @@ import { ArrowRight, Check, Coffee, Compass, Moon, Play, Plus, Sunrise, WandSpar
 import { v4 as uuidv4 } from 'uuid';
 import type { PlannerEvent } from '@/lib/types';
 import { addDays, findTracker, fmtSleep, valueOn } from '@/lib/fitness';
-import { dowOf, eventsOn, fmtTime, weekKeyOf } from '@/lib/planner';
+import { eventsOn, fmtTime, weekKeyOf } from '@/lib/planner';
 import { DAY_END, planDay, type Block, type Wish } from '@/lib/planner-day';
-import { patchDay } from '@/lib/planner-habits';
+import { patchDay, wantedOn } from '@/lib/planner-habits';
 import { doneOn, movedTo, pastOpen, tasksOn } from '@/lib/task-status';
 import type { Ctx } from './ctx';
 import { Card, Confetti, FACES, Face, Roll, SavedText, Title } from './bits';
@@ -96,7 +96,7 @@ export function DayLine({ ctx }: { ctx: Ctx }) {
   const evs = eventsOn(planner.events, day), timed = evs.filter(e => !e.allDay), plan = draft?.day === day ? draft : null;
 
   const make = () => {
-    const due = book.habits.filter(v => (late || !v.doneToday) && (!v.habit.days?.length || v.habit.days.includes(dowOf(day)))), has = (s: string) => due.some(v => v.habit.source === s);
+    const due = book.habits.filter(v => (late || !v.doneToday) && wantedOn(v.habit, day, v.done)), has = (s: string) => due.some(v => v.habit.source === s);
     const wishes: Wish[] = [
       ...(has('gym') ? [{ title: 'Work out', minutes: 45, after: 1050, why: 'Your workout habit is due' }] : []),
       ...(has('steps') && !has('gym') ? [{ title: 'Walk', minutes: 25, after: 1020, why: 'Your steps are short of the goal' }] : []),

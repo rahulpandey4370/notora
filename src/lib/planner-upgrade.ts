@@ -2,10 +2,14 @@
 // Pure; checked by `npx tsx src/lib/planner-upgrade.check.ts`. Every id is fixed: this runs on each render until the first save.
 import { findTracker } from '@/lib/fitness';
 import { PLANNER_YEAR, WATER_ML, defaultGoals } from '@/lib/planner';
-import { COLORS, habitsOf, setWaterTarget } from '@/lib/planner-habits';
+import { COLORS, habitsOf, setOptional, setWaterTarget } from '@/lib/planner-habits';
 import type { AppData, PlannerGoal, PlannerHabit, PlannerState, PlannerSupplement, PlannerYearGoal } from '@/lib/types';
 
-export const PLANNER_V = 3;
+export const PLANNER_V = 4;
+/** The day version 4 starts counting. Fixed, because the upgrade re-runs on each render until the first save. */
+const V4_FROM = '2027-01-01';
+/** The account that asked for the version 4 changes; others keep their habits as they are. */
+const V4_OWNER = 'Rahul';
 
 /** "rahul.pandey" or "Rahul Pandey" or an email: the first name, capitalised. */
 export function firstName(username?: string): string {
@@ -65,8 +69,32 @@ function startingGoals(data: AppData): PlannerGoal[] {
  * year goals, once: what you change or remove afterwards stays that way. Everything added counts from today, so no
  * past day, streak or rest pass changes.
  */
-export function openPlanner(data: AppData, today: string): PlannerState {
+export function openPlanner(data: AppData, today: string, owner = ''): PlannerState {
   if ((data.planner?.v ?? 0) >= PLANNER_V) return data.planner!;
+  const p = upgrade3(data, today);
+  return owner === V4_OWNER ? upgrade4({ ...data, planner: p }, p) : { ...p, v: PLANNER_V };
+}
+
+/** Gym four times a week on any days, plants every third day, calories logged daily, no journal habit, omega 3 and magnesium optional. */
+function upgrade4(data: AppData, p: PlannerState): PlannerState {
+  const habits = habitsOf(data).map(h => {
+    if (h.removedOn) return h;
+    if (h.source === 'journal') return { ...h, removedOn: V4_FROM };
+    if (h.source !== 'gym' && !/\bgym\b|work ?out/i.test(h.name)) return h;
+    const { days, ...rest } = h;
+    return { ...rest, perWeek: 4, before: [...(h.before ?? []), { until: V4_FROM, days, target: h.target }] };
+  });
+  if (!habits.some(h => !h.removedOn && /plant/i.test(h.name))) habits.push({ id: 'habit-plants', name: 'Water the plants', color: COLORS[1], source: 'manual', icon: 'plant', every: 3, since: V4_FROM });
+  if (!habits.some(h => !h.removedOn && h.source === 'food')) habits.push({ id: 'habit-food', name: 'Log your calories', color: COLORS[5], source: 'food', since: V4_FROM });
+  return {
+    ...p, v: PLANNER_V, habits,
+    supplements: (p.supplements ?? []).map(s => (/omega|fishoil|magn[ei]si?um/.test(norm(s.name)) ? setOptional(s, true, V4_FROM) : s)),
+    goals: p.goals.map(g => (g.kind === 'gym' && g.weeklyTarget === 3 && g.monthlyTarget === 12 ? { ...g, weeklyTarget: 4, monthlyTarget: 16 } : g)),
+  };
+}
+
+function upgrade3(data: AppData, today: string): PlannerState {
+  if ((data.planner?.v ?? 0) >= 3) return data.planner!;
   const saved = data.planner;
   // Before this version an unset goal meant 1.5 L (or 2.5 L with no water goal); those days keep it.
   const old = saved ? saved.goals.find(g => g.kind === 'water') : { weeklyTarget: 10500, monthlyTarget: 42000 };
@@ -80,7 +108,7 @@ export function openPlanner(data: AppData, today: string): PlannerState {
     || (n.source === 'tracker' ? h.trackerId === n.trackerId : n.source !== 'manual' && h.source === n.source)));
   const mine = p.supplements ?? [], has = mine.filter(s => !s.removedOn).map(s => norm(s.name));
   p = {
-    ...p, v: PLANNER_V, habits: [...habits, ...added],
+    ...p, v: 3, habits: [...habits, ...added],
     supplements: [...mine, ...SUPPLEMENTS.filter(s => !has.some(n => s.is.test(n))).map(({ is: _is, ...s }) => ({ ...s, since: today }))],
   };
   return p.yearGoals?.length ? p : { ...p, yearGoals: yearGoals(data, p, today) };

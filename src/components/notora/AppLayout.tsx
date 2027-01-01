@@ -1,6 +1,9 @@
 'use client';
 
 import { useAuth } from "@/hooks/use-auth";
+import { format } from "date-fns";
+import { totalXp } from "@/lib/planner-habits";
+import { firstName, openPlanner } from "@/lib/planner-upgrade";
 import Header from "./Header";
 import { useApp } from "@/hooks/use-app";
 import Dock from "./Dock";
@@ -23,7 +26,9 @@ export default function AppLayout({ children, data: dataFromProp }: AppLayoutPro
     const data = dataFromProp !== undefined ? dataFromProp : dataFromContext;
     
     const tasks = data?.tasks || [];
-    const userStats = data?.userStats || { xp: 0 };
+    // The total shown includes XP worked out from logged data; what is saved stays as it is.
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const userStats = { xp: data?.userStats ? totalXp({ ...data, planner: openPlanner(data, today, firstName(user?.username)) }) : 0 };
 
     const pageContext = useMemo(() => {
         const baseContext = {

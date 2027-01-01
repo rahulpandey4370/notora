@@ -317,7 +317,7 @@ export interface PlannerEvent {
 }
 
 /** Where a habit's tick comes from. Everything but 'manual' is worked out from logged data. */
-export type HabitSource = 'manual' | 'water' | 'supplements' | 'steps' | 'gym' | 'journal' | 'sleep' | 'tracker' | 'pages' | 'focus';
+export type HabitSource = 'manual' | 'water' | 'supplements' | 'steps' | 'gym' | 'journal' | 'sleep' | 'tracker' | 'pages' | 'focus' | 'food';
 export interface PlannerHabit {
   id: string; name: string; color: string; source: HabitSource;
   /** Source 'tracker' only. */
@@ -329,6 +329,12 @@ export interface PlannerHabit {
   icon?: string;
   /** Weekdays it is due (0 = Monday); doing it on another day still counts. Unset = every day. */
   days?: number[];
+  /** Due this many times a week (Monday to Sunday), on any days. */
+  perWeek?: number;
+  /** Due again this many days after it was last done. */
+  every?: number;
+  /** Earlier schedules and targets, each holding for days before `until`, so an edit never re-judges the past. */
+  before?: { until: string; days?: number[]; perWeek?: number; every?: number; target?: number }[];
   /** First day it counts (yyyy-MM-dd). Unset (the starter habits) = as far back as the data goes. */
   since?: string;
   /** Removed from this day on; earlier days keep it, so history doesn't change. */
@@ -341,6 +347,10 @@ export interface PlannerSupplement {
   days?: number[];
   /** Doses left; counts down as they are taken. */
   stock?: number;
+  /** Not needed to complete the day's supplements; taking it earns bonus XP. */
+  optional?: boolean;
+  /** What `optional` was for days before `until`. */
+  before?: { until: string; optional?: boolean }[];
   since: string; removedOn?: string;
 }
 /** A year goal: milestones to tick, an amount to add up, or days a habit was done. */

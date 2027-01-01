@@ -10,6 +10,8 @@ export type Ctx = {
   today: string;
   now: Date;
   book: HabitBook;
+  /** Task and hand-tick XP plus what logged data has earned. */
+  xp: number;
   /** First name from the signed-in account. */
   name: string;
   /** The showcase: nothing is saved and there is no session. */

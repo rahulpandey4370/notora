@@ -66,4 +66,22 @@ assert.equal(yearGoalProgress(kg, after, { ...d, logTrackers: [{ ...d.logTracker
 assert.deepEqual(['Rahul Pandey', 'rahul.pandey', 'rahul_p92', 'asha@x.com', '', undefined].map(firstName), ['Rahul', 'Rahul', 'Rahul', 'Asha', '', '']);
 assert.deepEqual([0, 99, 100, 299, 300].map(x => levelOf(x).level), [1, 1, 2, 2, 3]);
 assert.deepEqual(levelOf(125), { level: 2, into: 25, need: 200 });
+// Version 4, for the account that asked for it only.
+const J = '2027-01-01';
+const saved3: PlannerState = { ...d.planner!, v: 3, habits: [...d.planner!.habits!, { id: 'habit-journal', name: 'Journal', color: '#000', source: 'journal' }] };
+const theirs = openPlanner(doc(saved3), J, 'Shivangi');
+assert.deepEqual([theirs.habits, theirs.supplements, theirs.goals], [saved3.habits, saved3.supplements, saved3.goals], 'others keep what they had');
+const v4 = openPlanner(doc(saved3), J, 'Rahul'), by = (id: string) => v4.habits!.find(h => h.id === id)!;
+assert.deepEqual([by('habit-workout').perWeek, by('habit-workout').days, by('habit-journal').removedOn, by('habit-plants').every], [4, undefined, J, 3]);
+assert.equal(by('habit-food').source, 'food');
+assert.deepEqual(v4.supplements!.filter(s => s.optional).map(s => s.name), ['Omega 3', 'Magnesium']);
+assert.deepEqual(openPlanner(doc(saved3), J, 'Rahul'), v4, 'same every render');
+assert.equal(openPlanner({ ...doc(saved3), planner: v4 }, J, 'Rahul'), v4, 'runs once');
+// A version 3 planner keeps what was changed after that upgrade.
+const chose: PlannerState = { ...setWaterTarget(d.planner!, 2000, T), v: 3, supplements: d.planner!.supplements!.map(s => ({ ...s, removedOn: J })), yearGoals: [] };
+for (const who of ['Shivangi', 'Rahul']) {
+  const p = openPlanner(doc(chose), J, who);
+  assert.equal(waterTargetMl({ ...doc(), planner: p }), 2000);
+  assert.deepEqual([p.supplements!.length, p.supplements!.every(s => s.removedOn === J), p.yearGoals], [4, true, []]);
+}
 console.log('planner-upgrade: ok');
